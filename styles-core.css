@@ -486,17 +486,52 @@ body .panel .toolbar .btn{min-height:44px;border-radius:12px}
 }
 /* v3.1.8-F2 — LIGHTHOUSES victory presentation. */
 .lighthouses-victory-layer{position:fixed;left:var(--lh-board-left);top:var(--lh-board-top);width:var(--lh-board-width);height:var(--lh-board-height);z-index:115;overflow:hidden;pointer-events:none}
-.lighthouses-victory-layer .lighthouses-victory-origin{position:absolute;left:var(--lh-x);top:var(--lh-y);width:0;height:0;transform-origin:center;animation:lighthouseVictorySweep 1500ms linear both}
-.lighthouses-victory-layer .lighthouses-victory-beam{position:absolute;left:0;top:0;width:var(--lh-range);height:clamp(8px,1.55vw,14px);border-radius:999px;transform-origin:0 50%;clip-path:polygon(0 36%,100% 0,100% 100%,0 64%);background:linear-gradient(90deg,rgba(255,244,184,.92),rgba(241,184,75,.48) 55%,rgba(241,184,75,0));filter:drop-shadow(0 0 5px rgba(241,184,75,.5));opacity:0;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.04);animation:lighthouseVictoryBeam 1500ms ease-in-out both}
+.lighthouses-victory-layer::after{content:"";position:absolute;inset:1px;border:2px solid rgba(241,184,75,0);border-radius:inherit;box-shadow:inset 0 0 0 rgba(241,184,75,0),0 0 0 rgba(241,184,75,0);animation:lighthouseVictoryOutline 1500ms ease-in-out both}
+.lighthouses-victory-layer .lighthouses-victory-origin{position:absolute;left:var(--lh-x);top:var(--lh-y);width:0;height:0;transform-origin:center;animation:lighthouseVictorySweep 1200ms linear var(--lh-delay,0ms) both}
+.lighthouses-victory-layer .lighthouses-victory-beam{position:absolute;left:0;top:0;width:var(--lh-range);height:clamp(8px,1.55vw,14px);border-radius:999px;transform-origin:0 50%;clip-path:polygon(0 36%,100% 0,100% 100%,0 64%);background:linear-gradient(90deg,rgba(255,244,184,.92),rgba(241,184,75,.48) 55%,rgba(241,184,75,0));filter:drop-shadow(0 0 5px rgba(241,184,75,.5));opacity:0;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.04);animation:lighthouseVictoryBeam 1200ms ease-in-out var(--lh-delay,0ms) both}
 @keyframes lighthouseVictorySweep{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes lighthouseVictoryBeam{0%{opacity:0;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.04)}18%{opacity:.38;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.34)}48%{opacity:.94;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(1)}72%{opacity:.62;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.82)}100%{opacity:0;transform:translateY(-50%) rotate(var(--lh-angle)) scaleX(.06)}}
+@keyframes lighthouseVictoryOutline{0%,18%,100%{border-color:rgba(241,184,75,0);box-shadow:inset 0 0 0 rgba(241,184,75,0),0 0 0 rgba(241,184,75,0)}48%,72%{border-color:rgba(241,184,75,.72);box-shadow:inset 0 0 18px rgba(241,184,75,.24),0 0 14px rgba(241,184,75,.32)}}
+:root[data-theme="dark"] .lighthouses-victory-layer::after{animation-name:lighthouseVictoryOutlineDark}
+@keyframes lighthouseVictoryOutlineDark{0%,18%,100%{border-color:rgba(255,211,112,0);box-shadow:inset 0 0 0 rgba(255,211,112,0),0 0 0 rgba(255,211,112,0)}48%,72%{border-color:rgba(255,211,112,.78);box-shadow:inset 0 0 20px rgba(255,211,112,.2),0 0 16px rgba(255,211,112,.28)}}
+/* v3.1.9-E — Soleil-Lune balance wave and Grille 6 logical scan. */
+#tboard.tango-victory-active{animation:tangoVictoryBalance 1450ms ease-in-out both}
+#tboard.tango-victory-active>.tango-victory-cell{animation:tangoVictoryCell 620ms ease-out var(--victory-delay,0ms) both}
+#tboard.tango-victory-active>.tango-victory-sun{--victory-glow:rgba(241,184,75,.72)}
+#tboard.tango-victory-active>.tango-victory-moon{--victory-glow:rgba(91,157,219,.68)}
+@keyframes tangoVictoryCell{0%{transform:scale(.96);box-shadow:inset 0 0 0 transparent}45%{transform:scale(1.06);box-shadow:inset 0 0 22px var(--victory-glow)}100%{transform:scale(1);box-shadow:inset 0 0 0 transparent}}
+@keyframes tangoVictoryBalance{0%,68%,100%{filter:none}82%{filter:drop-shadow(0 0 10px rgba(130,174,214,.3)) drop-shadow(0 0 8px rgba(241,184,75,.26))}}
+#sboard.sudoku-victory-active{animation:sudokuVictoryBoardWave 1450ms ease-in-out both}
+#sboard.sudoku-victory-active>.sudoku-victory-cell{animation:sudokuVictoryScan 620ms cubic-bezier(.2,.8,.25,1) calc(var(--victory-delay,0ms) + var(--victory-ring,0ms)) both}
+@keyframes sudokuVictoryScan{0%{transform:scale(.94);box-shadow:inset 0 0 0 transparent}38%{transform:scale(1.045);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 58%,transparent)}62%{transform:scale(.985)}100%{transform:scale(1);box-shadow:inset 0 0 0 transparent}}
+@keyframes sudokuVictoryBoardWave{0%,72%,100%{filter:none}84%{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--accent) 30%,transparent))}}
+/* v3.1.9-F — Rectangles final assembly and Mosaïque image reveal. */
+#pboard.patches-victory-active{animation:patchesVictoryBoard 1450ms ease-in-out both}
+#pboard.patches-victory-active>.patches-victory-cell{transform-origin:center;animation:patchesVictoryAssemble 560ms cubic-bezier(.2,.8,.25,1) var(--victory-delay,0ms) both}
+@keyframes patchesVictoryAssemble{0%{opacity:.62;transform:scale(.9);filter:saturate(.72)}55%{opacity:1;transform:scale(1.035);filter:saturate(1.18)}100%{transform:scale(1);filter:none}}
+@keyframes patchesVictoryBoard{0%,72%,100%{box-shadow:none}84%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 42%,transparent),0 0 16px color-mix(in srgb,var(--accent) 24%,transparent)}}
+#ngboard.nonogram-victory-active{animation:nonogramVictoryBoard 1600ms ease-in-out both}
+#ngboard.nonogram-victory-active>.nonogram-victory-filled{animation:nonogramVictoryReveal 620ms cubic-bezier(.2,.8,.25,1) var(--victory-delay,0ms) both}
+#ngboard.nonogram-victory-active>.nonogram-victory-empty{animation:nonogramVictorySettle 420ms ease-out var(--victory-delay,0ms) both}
+@keyframes nonogramVictoryReveal{0%{opacity:.3;transform:scale(.72)}58%{opacity:1;transform:scale(1.08);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 52%,transparent)}100%{transform:scale(1);box-shadow:none}}
+@keyframes nonogramVictorySettle{0%{opacity:.55}100%{opacity:1}}
+@keyframes nonogramVictoryBoard{0%,74%,100%{filter:none}86%{filter:drop-shadow(0 0 11px color-mix(in srgb,var(--accent) 28%,transparent))}}
 #qboard.lighthouses-victory-reduced .lighthouse-halo.lighthouses-victory-halo{opacity:1!important}
 @media(prefers-reduced-motion:reduce){
-  #qboard .lighthouses-victory-layer,#qboard .lighthouses-victory-origin,.lighthouses-victory-layer .lighthouses-victory-beam{display:none!important;animation:none!important}
+  .lighthouses-victory-layer,.lighthouses-victory-origin,.lighthouses-victory-beam{display:none!important;animation:none!important}
   #qboard.lighthouses-victory-reduced .lighthouse-halo.lighthouses-victory-halo{opacity:1!important;animation:none!important}
+  #tboard.tango-victory-active,#sboard.sudoku-victory-active,#pboard.patches-victory-active,#ngboard.nonogram-victory-active{animation:sensorialVictoryReduced 380ms ease-out both!important}
+  #tboard.tango-victory-active>.tango-victory-cell,#sboard.sudoku-victory-active>.sudoku-victory-cell,#pboard.patches-victory-active>.patches-victory-cell,#ngboard.nonogram-victory-active>.nonogram-victory-cell{animation:none!important;transform:none!important}
 }
+@keyframes sensorialVictoryReduced{50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 38%,transparent)}to{box-shadow:none}}
 @media(forced-colors:active){
   .btn{background:ButtonFace;color:ButtonText;border-color:ButtonText;box-shadow:none}
   .btn.primary{background:Highlight;color:HighlightText;border-color:Highlight;box-shadow:none}
   .btn:disabled{color:GrayText;border-color:GrayText;box-shadow:none}
 }
+
+/* v3.1.9-G — accessible persisted audio controls */
+.audio-volume-control{display:flex;align-items:center;gap:10px;min-width:min(240px,55vw)}
+.audio-volume-control input[type="range"]{min-width:140px;min-height:44px;accent-color:var(--accent)}
+.audio-volume-control output{min-width:3.5em;text-align:end;font-variant-numeric:tabular-nums}
+@media(max-width:420px){.audio-volume-control{min-width:46vw}.audio-volume-control input[type="range"]{min-width:0;width:100%}}
