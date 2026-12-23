@@ -535,3 +535,23 @@ body .panel .toolbar .btn{min-height:44px;border-radius:12px}
 .audio-volume-control input[type="range"]{min-width:140px;min-height:44px;accent-color:var(--accent)}
 .audio-volume-control output{min-width:3.5em;text-align:end;font-variant-numeric:tabular-nums}
 @media(max-width:420px){.audio-volume-control{min-width:46vw}.audio-volume-control input[type="range"]{min-width:0;width:100%}}
+
+/* Native GTK can paint a light select surface over the dark palette. */
+@media (forced-colors: none) {
+  :root[data-theme="dark"] select.difficulty {
+    -webkit-appearance:none;
+    appearance:none;
+    color-scheme:dark;
+    background-color:#292d28;
+    padding-inline-end:22px;
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-position:right 12px center,right 7px center;
+    background-size:5px 5px;
+    background-repeat:no-repeat;
+  }
+  :root[data-theme="dark"][dir="rtl"] select.difficulty {background-position:left 7px center,left 12px center}
+}
+:root #themeSelect.difficulty {width:8.6rem;max-width:44vw}
+
+/* Switch text and background together when changing theme. */
+#dailyCircuitBtn{transition-property:transform,box-shadow}

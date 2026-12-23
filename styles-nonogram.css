@@ -3,6 +3,7 @@
 .nonogram-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:min(100%,620px);margin:8px auto 10px}
 .nonogram-tools .ng-tool{min-height:44px;padding:9px 8px;white-space:nowrap}
 .nonogram-tools .ng-tool[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+:root[dir="rtl"] .nonogram-layout{direction:ltr}
 .nonogram-layout{display:grid;grid-template-columns:clamp(17px,3vw,20px) max-content minmax(0,1fr);grid-template-rows:clamp(16px,2.5vw,18px) max-content minmax(0,1fr);gap:2px 3px;width:min(100%,620px);margin:0 auto;align-items:stretch;overflow:visible}
 .ng-grid-column-coordinates{grid-column:3;grid-row:1;display:grid;grid-template-columns:repeat(var(--ng-cols),minmax(0,1fr));align-items:end;min-width:0}
 .ng-grid-row-coordinates{grid-column:1;grid-row:3;display:grid;grid-template-rows:repeat(var(--ng-rows),minmax(0,1fr));align-items:center;min-height:0}

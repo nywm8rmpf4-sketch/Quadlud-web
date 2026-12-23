@@ -5,7 +5,7 @@
  */
 'use strict';
 const $=s=>document.querySelector(s), app=$('#app'), toast=$('#toast'), timerEl=$('#timer');
-const VERSION='3.1.9-G';
+const VERSION='3.2.1-446';
 const UI_FEATURES=Object.freeze({inlineRules:false,exploration:false,pause:false,liveTimer:false,unjustifiedHighlights:false,verifyAction:false});
 const WebPlatform=QuadludWebPlatform.getWebPlatform();
 const AudioBackend=QuadludWebAudio.createWebAudioBackend(window,{maxVoices:24});
@@ -37,6 +37,7 @@ async function downloadDiagnostic(){try{if(!diagnosticActive()){showToast(tr('ex
 const DataSerialization=QuadludDataSerialization;
 const SessionCore=QuadludSessionCore;
 const GameRegistry=QuadludGameRegistry;
+const freshTangoSessions=new WeakSet();
 const SessionHistory=SessionCore.createHistoryController(game=>gameSessionLifecycle(game));
 const LogicalTransactions=QuadludLogicalMove.createTransactionController({history:SessionHistory,resolveLifecycle:game=>gameSessionLifecycle(game)});
 const PedagogyMetadata=QuadludPedagogyMetadata;
@@ -108,7 +109,7 @@ function a11ySetupGrid(board,rows,cols,opts={}){
 }
 let a11yDialogCounter=0;
 function a11yFocusable(root){return [...root.querySelectorAll('button:not([disabled]),select:not([disabled]),a[href],input:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(x=>!x.hidden&&x.getClientRects().length)}
-function a11yOpenDialog(root,initial=null){if(!root)return;let panel=root.querySelector('.sheet,.victory-card')||root,title=panel.querySelector('h1,h2');if(title&&!title.id)title.id=`a11y-dialog-title-${++a11yDialogCounter}`;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');if(title)root.setAttribute('aria-labelledby',title.id);panel.tabIndex=-1;root._a11yReturn=document.activeElement;root._a11yInert=[...document.body.children].filter(x=>x!==root&&x.tagName!=='SCRIPT');for(const x of root._a11yInert)x.inert=true;
+function a11yOpenDialog(root,initial=null){globalThis.QuadludMoveTrust?.clearExplanation?.();if(!root)return;let panel=root.querySelector('.sheet,.victory-card')||root,title=panel.querySelector('h1,h2');if(title&&!title.id)title.id=`a11y-dialog-title-${++a11yDialogCounter}`;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');if(title)root.setAttribute('aria-labelledby',title.id);panel.tabIndex=-1;root._a11yReturn=document.activeElement;root._a11yInert=[...document.body.children].filter(x=>x!==root&&x.tagName!=='SCRIPT');for(const x of root._a11yInert)x.inert=true;
   root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();a11yCloseDialog(root);return}if(e.key!=='Tab')return;let xs=a11yFocusable(root);if(!xs.length){e.preventDefault();panel.focus();return}let first=xs[0],last=xs[xs.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
   requestAnimationFrame(()=>{let target=initial?root.querySelector(initial):null;(target||a11yFocusable(root)[0]||panel).focus()})
 }
@@ -119,7 +120,7 @@ const PREF_KEY=PersistentData.keys.preferences;
 function detectedLang(){try{for(let x of WebPlatform.locale.languages()){let c=String(x).toLowerCase().split('-')[0];if(c==='zh')return 'zh';if(SUPPORTED_LANGS.includes(c))return c}}catch(_){}return 'fr'}
 function prefs(){return PersistentData.preferences.read({defaultLang:detectedLang(),supportedLangs:SUPPORTED_LANGS})}
 function languageOptionsHtml(selected){return LANGUAGE_OPTIONS.map(([code,name])=>`<option value="${code}" ${selected===code?'selected':''}>${name}</option>`).join('')}
-function savePrefs(p){PersistentData.preferences.write(p);AudioEvents.sync();applyPrefs()}
+function savePrefs(p){const changed=p.lang!==lang();if(changed){globalThis.QuadludMoveTrust?.clearExplanation?.();closeHintNotice();globalThis.QuadludCoachSession?.dismissPreparation?.();}PersistentData.preferences.write(p);AudioEvents.sync();applyPrefs();if(changed&&current?.game==='tango')globalThis.QuadludCoachSession?.transition('locale')}
 function resolvedTheme(){let p=prefs();return p.theme==='auto'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):p.theme}
 function applyPrefs(){let p=prefs(),theme=resolvedTheme();document.documentElement.dataset.theme=theme;document.documentElement.dataset.themeMode=p.theme;let meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#171916':'#f4f1e9';let b=$('#themeBtn');if(b){b.textContent=theme==='dark'?'☾':'☀︎';b.setAttribute('aria-label',`${tr('themeLabel')} : ${p.theme}`)}}
 function cycleTheme(){let p=prefs(),m={auto:'light',light:'dark',dark:'auto'};p.theme=m[p.theme];savePrefs(p);showToast(`${tr('themeLabel')} : ${{auto:tr('auto'),light:tr('light'),dark:tr('dark')}[p.theme]}`)}
@@ -133,7 +134,7 @@ function dismissVictoryOverlay(restore=false){let root=$('#victory');if(root)a11
 function cancelVictoryPresentation(removeFinal=true){if(victoryAnimationFrame!=null){try{cancelAnimationFrame(victoryAnimationFrame)}catch(_){}victoryAnimationFrame=null}if(victoryOverlayTimer!=null){try{clearTimeout(victoryOverlayTimer)}catch(_){}victoryOverlayTimer=null}dismissVictoryOverlay(false);let board=document.querySelector('.board'),victoryClass=gameVictoryClass(current?.game);VictoryPresentation.cancel({removeFinal,board,victoryClass})}
 function freezePostVictoryReviewTimer(seconds=elapsedBase){stopTimer(false);elapsedBase=Math.max(0,Number(seconds)||0);startedAt=0;paused=false;renderTimer(false)}
 function settingsView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;let p=prefs();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;let p=prefs();
   app.innerHTML=`<section class="panel settings-panel"><div class="stats-head"><div><h1>${tr('prefs')}</h1><p>${tr('settingsSaved')}</p></div><button class="btn" id="settingsBack">${tr('back')}</button></div>
   <div class="setting-row"><span><b>${tr('language')}</b><small>${tr('languageSub')}</small></span><select id="langSelect" class="difficulty" aria-label="${tr('language')}">${languageOptionsHtml(p.lang)}</select></div>
   <div class="setting-row"><span><b>${tr('theme')}</b><small>${tr('themeSub')}</small></span><select id="themeSelect" class="difficulty" aria-label="${tr('theme')}"><option value="auto" ${p.theme==='auto'?'selected':''}>${tr('auto')}</option><option value="light" ${p.theme==='light'?'selected':''}>${tr('light')}</option><option value="dark" ${p.theme==='dark'?'selected':''}>${tr('dark')}</option></select></div>
@@ -148,7 +149,7 @@ function settingsView(){
   $('#settingsBack').onclick=home;$('#langSelect').onchange=e=>{let q=prefs();q.lang=e.target.value;savePrefs(q);updateI18n();settingsView()};$('#themeSelect').onchange=e=>{let q=prefs();q.theme=e.target.value;savePrefs(q)};$('#soundToggle').onclick=()=>{let on=toggleSound(),b=$('#soundToggle');b.textContent=on?tr('on'):tr('off');b.setAttribute('aria-pressed',String(on))};$('#soundPedagogyToggle').onclick=()=>{let on=togglePedagogicalSound(),b=$('#soundPedagogyToggle');b.textContent=on?tr('on'):tr('off');b.setAttribute('aria-pressed',String(on))};$('#soundVolume').oninput=e=>{let value=setSoundVolume(e.target.value),output=$('#soundVolumeValue');e.target.setAttribute('aria-valuetext',`${value}%`);if(output)output.value=`${value}%`};$('#coachModeSelect').onchange=e=>{let q=prefs();q.coachMode=e.target.value;savePrefs(q)};$('#illegalAlertsToggle').onclick=()=>{let q=prefs();q.notifyIllegal=!q.notifyIllegal;savePrefs(q);let b=$('#illegalAlertsToggle');b.textContent=q.notifyIllegal?tr('on'):tr('off');b.setAttribute('aria-pressed',String(q.notifyIllegal))};let unjustifiedToggle=$('#unjustifiedAlertsToggle');if(unjustifiedToggle)unjustifiedToggle.onclick=()=>{let q=prefs();q.notifyUnjustified=!q.notifyUnjustified;savePrefs(q);unjustifiedToggle.textContent=q.notifyUnjustified?tr('on'):tr('off');unjustifiedToggle.setAttribute('aria-pressed',String(q.notifyUnjustified))};$('#storageInfo').onclick=privacyInfoModal;$('#diagnosticImageBtn').onclick=()=>$('#diagnosticImageFile').click();$('#diagnosticImageFile').onchange=e=>handleDiagnosticImageFile(e.target.files?.[0]);let clear=$('#diagnosticImageClear');if(clear)clear.onclick=()=>{Diagnostic.clearAttachments();settingsView()};$('#diagnosticExportBtn').onclick=downloadDiagnostic;$('#dataExportBtn').onclick=downloadUserDataExport;$('#dataImportBtn').onclick=()=>$('#dataImportFile').click();$('#dataImportFile').onchange=handleUserDataFileImport;$('#dataEraseBtn').onclick=confirmEraseUserData;app.querySelectorAll('button').forEach(pressFeedback)
 }
 function aboutView(){
- if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;
+ if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;
  app.innerHTML=`<section class="panel about-panel"><div class="stats-head"><div><h1>${tr('aboutTitle')}</h1><p>QUADLUD</p></div><button class="btn" id="aboutBack">${tr('back')}</button></div>
  <div class="about-grid"><div><span>${tr('version')}</span><b>${VERSION}</b></div><div><span>${tr('copyright')}</span><b>© 2026 Serge Benoliel</b></div><div><span>${tr('license')}</span><b>${tr('proprietary')}</b></div></div>
  <p class="legal-text">${tr('legal')}</p></section>`;
@@ -239,7 +240,7 @@ const PEDAGOGY_COMMON_SERVICES=Object.freeze({
   },
   cloneGrid,
   drawGameUi,
-  lang:()=>lang,
+  lang,
   tr,
   cellName
 });
@@ -252,11 +253,100 @@ function bindPedagogyRuntimeDependencies(names=[]){
   }
   return Object.freeze(out)
 }
+function createReader(owner){
+ const prepared=new WeakMap(),clone=structuredClone;
+ const check=(ok,msg)=>{if(!ok)throw new Error(msg)};
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const identity=({n,state,edges,game,diff})=>clone({n,state,edges,game,diff});
+ let runtime;
+ async function prepare(c,work,resume){
+  const root=identity(work);
+  const givens=root.state.flat().flatMap((value,i)=>value===-1?[]:[i]);
+  check(equal(givens,[...work.givens].sort((a,b)=>a-b)),'givens');
+  if(resume)check(resume.binding?.packet,'Missing bookmark identity');
+  const [{load},{present}]=await Promise.all([import('./tango-tutor446.mjs'),import('./tango-frames446.mjs?v=rel5')]);
+  runtime??=await load();
+  const run=await runtime.open(c.generationStats.poolEntryId,root,resume?resume.binding?.packet:null);
+  return s=>{check(equal(root,identity(s.work)),'changed root');prepared.set(s,{run,present})}
+ }
+ const sessions=new WeakMap();
+ function guarded(s,fn){
+  try{return fn()}catch(e){sessions.delete(s);s.stalled=true;s.tangoTutorStatus='refused:'+e.message;return false}
+ }
+ function initialize(s){return guarded(s,()=>{
+  check(!sessions.has(s)&&!s.moves.length&&!s.stalled,'session');
+  const current=owner(),id=current.generationStats.poolEntryId;
+  check(current.attemptId&&!current.training,'attempt');
+  const {run,present}=prepared.get(s);
+  prepared.delete(s);
+  check(run.id===id,'grid');
+  s.total=run.count;
+  const root=identity(s.work);
+  check(root.diff===current.diff&&!s.work.tangoDerivedRelations.length,'root');
+  s.initial={state:clone(root.state),tangoDerivedRelations:[]};
+  sessions.set(s,{run,present,id,current,attempt:current.attemptId,history:current.moveHistory,cursor:current.moveHistory.cursor,work:s.work,expected:clone(root),at:0,length:0});
+  return s;
+ })}
+ function advance(s){return guarded(s,()=>{
+  const a=sessions.get(s);check(a&&a.work===s.work&&a.current===owner()&&a.attempt===a.current.attemptId,'session');
+  check(a.current.generationStats.poolEntryId===a.id&&a.current.diff===a.expected.diff,'identity');
+  const {at,length,run,present}=a,nav=s.navigation;
+  check(a.history===a.current.moveHistory&&a.cursor===a.history.cursor,'history');
+  check(s.moves.length===length&&s.pedagogyNavigationByMove.length===length,'tail');
+  // Restoration can build many groups while the view stays at the root.
+  if(s.atStart)check(s.index===0&&nav.logicalMoveIndex===0&&nav.proofStepIndex===0&&(at===0||a.restoring),'root cursor');
+  else check(!a.restoring&&nav.logicalMoveIndex===at-1&&s.index===a.offset+nav.proofStepIndex+1&&
+    equal(nav,s.pedagogyNavigationByMove[s.index-1])&&s.moves[s.index-1]?.certificate===a.ref,'view cursor');
+  check(equal(identity(s.work),a.expected)&&!s.work.tangoDerivedRelations.length,'parent');
+  const pose=run.pose(at+1),ref=pose.mark.ref;
+  check(equal(pose.parent,a.expected),'proof parent');
+  const rows=present(pose,a.restoring?kinds=>{a.legacyKinds=kinds}:undefined);
+  if(rows.length===1){
+   const body=pose.certificate,g=body.graph;
+   rows[0].grounds=body.display?.premises||body.proof?.premises||g?.nodes[g.result]?.refs?.map(r=>r.claim)||[];
+   if(body.format==='component/1')rows[0].area=pose.trace.at(-1).excess.map(i=>[Math.floor(i/6),i%6]);
+  }
+  s.moves.push(...rows);
+  // Native generation tail is separate from the currently displayed snapshot.
+  s.work.state=clone(rows.at(-1).snapshot.state);
+  a.expected.state=clone(s.work.state);a.at++;a.length+=rows.length;a.offset=length;a.ref=ref;
+  s.done=a.at===run.count;s.tangoTutorStatus='verified-plan';return true;
+ })}
+ function stamp(s){
+  const a=sessions.get(s),m=s.moves[s.index-1];
+  check(a&&a.current===owner()&&a.attempt===a.current.attemptId&&a.history===a.current.moveHistory&&a.cursor===a.history.cursor,'owner');
+  if(!s.atStart)check(m&&equal(s.navigation,s.pedagogyNavigationByMove[s.index-1]),'view cursor');
+  return {attempt:a.attempt,cursor:a.cursor,grid:a.id,packet:a.run.stamp(s.atStart?0:s.navigation.logicalMoveIndex+1),
+    projection:m?.projectionVersion||'446-de3',start:s.atStart,nav:clone(s.navigation),ref:m?.certificate??null,kind:m?.pedagogyStageKind??null};
+ }
+ function restore(s,resume,load){
+  return guarded(s,()=>{
+   const a=sessions.get(s),mark=resume?.binding;
+   check(mark&&mark.attempt===a.attempt&&mark.cursor===a.cursor&&mark.grid===a.id&&
+     mark.start===resume.atStart&&equal(mark.nav,resume.navigation),'foreign resume');
+   a.restoring=true;
+   try{
+    check(load()&&!s.stalled,'unreadable resume');
+    const exact=stamp(s);
+    if(equal(exact,mark))return true;
+    const index=exact.nav.proofStepIndex;
+    check(!exact.start&&exact.projection==='446-rel2'&&Number.isInteger(index)&&
+      typeof a.legacyKinds?.[index]==='string'&&
+      equal({...exact,projection:'446-de3',kind:a.legacyKinds[index]},mark),'inexact resume');
+    return 'legacy-projection';
+   }
+   finally{a.restoring=false;delete a.legacyKinds}
+  });
+ }
+
+ return Object.freeze({initialize,advance,stamp,restore,prepare});
+}
+const privateTutor=createReader(()=>current);
 function gamePedagogyDependencies(game,lifecycle){
   const sessionLifecycle=GameRegistry.requireCapability(game,'sessionLifecycle'),common={...PEDAGOGY_COMMON_SERVICES};
   if(typeof sessionLifecycle.reasoningView==='function')delete common.getCurrent;
   return {
-    common:Object.freeze(common),
+    ...(game==='tango'?{privateTutor}:{}),common:Object.freeze(common),
     gameUi:()=>gameWebUi(game),
     runtime:bindPedagogyRuntimeDependencies(typeof lifecycle?.dependencyNames==='function'?lifecycle.dependencyNames():[])
   }
@@ -378,8 +468,8 @@ function gameSessionLifecycle(game){return GameRegistry.requireCapability(game,'
 function createRegisteredGeneratedSession(game,diff,candidate,options={}){return gameSessionLifecycle(game).createGeneratedSession(diff,candidate,options)}
 // Rendering is delegated through the registered UI lifecycle; session creation remains registry-driven and separate from UI.
 function renderInstalledSession(c){return renderGameUi(c)}
-function installGeneratedSession(game,diff,candidate,{context='normal',metadata=null}={}){
-  current=createRegisteredGeneratedSession(game,diff,candidate,{context});
+function installGeneratedSession(game,diff,candidate,{context='normal',metadata=null,prepared=null}={}){
+  globalThis.QuadludCoachSession?.invalidate();current=prepared??createRegisteredGeneratedSession(game,diff,candidate,{context});if(context==='normal'&&!metadata&&game==='tango')freshTangoSessions.add(current);
   if(metadata&&typeof metadata==='object')Object.assign(current,metadata);
   renderInstalledSession(current);AudioEvents.emit('NEW_GAME');return current
 }
@@ -428,7 +518,7 @@ function challengeReadyHtml(ch,fromLink=false){
   return `<div class="challenge-ready"><small>${fromLink?tr('challengeFromLink'):tr('challengeReady')}</small><div class="challenge-code">${ch.code}</div><div class="challenge-meta"><b>${gameLabel(ch.game)}</b><span>${DIFF[ch.diff]}</span><span>${tr('challengeGenerator')} ${CHALLENGE_VERSION_LABEL}</span></div><p>${tr('challengeSamePuzzle')} ${tr('challengeNoAccount')}</p><div class="challenge-actions"><button class="btn primary" id="challengePlay">${tr('playChallenge')}</button><button class="btn" id="challengeShare">${tr('shareChallenge')}</button><button class="btn" id="challengeCopy">${tr('copyCode')}</button></div></div>`
 }
 function challengeView(prefill=null,fromLink=false){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let challengeGames=Object.keys(CHALLENGE_GAME_TO_CODE),ch=typeof prefill==='string'?challengeParse(prefill):prefill,game=ch?.game||challengeGames[0],diff=ch?.diff||'medium';
   app.innerHTML=`<section class="panel challenge-panel"><div class="stats-head"><div><h1>${tr('challenge')}</h1><p>${tr('challengeSub')}</p></div><button class="btn" id="challengeBack">${tr('back')}</button></div>
     <div class="challenge-columns">
@@ -462,7 +552,7 @@ function dailyFingerprintFromCandidate(game,g){return DailyModel.fingerprintFrom
 function dailyPublicFingerprint(day,game){return DailyModel.publicFingerprint(day,game)}
 function dailyInstallCandidate(game,g,day){
   rememberGeneratedCandidateThisSession(game,g,day);
-  return installGeneratedSession(game,DAILY_DIFFICULTY,g,{context:'daily',metadata:{daily:true,dailyDay:day,dailyCircuit:true,dailySchema:DAILY_SCHEMA,dailyGenerator:DAILY_GENERATOR,dailyFingerprint:dailyFingerprintFromCandidate(game,g)}})
+  return installGeneratedSession(game,DAILY_DIFFICULTY,g,{context:'daily',metadata:{daily:true,dailyDay:day,dailyCircuit:true,dailySchema:DAILY_SCHEMA,dailyGenerator:game==="tango"?2:DAILY_GENERATOR,dailyFingerprint:dailyFingerprintFromCandidate(game,g)}})
 }
 function dailyHelpStage(c){return DailyModel.helpStage(c)}
 function dailyHelpLabel(stage){
@@ -490,7 +580,7 @@ function dailyReportHtml(day,state=dailyState()){
   return `<section class="daily-report"><div class="daily-report-score"><span>${tr('dailyLogicScore')}</span><strong>${score}</strong><small>${sum.complete?tr('dailyCompleteReport'):`${sum.completed}/${DAILY_GAMES.length} ${tr('finished')}`}</small></div>${rows}<p>${tr('dailyScoreNote')}</p><p><small>${tr('dailyScoreLocked')}</small></p></section>`
 }
 function dailyView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let day=localDay(),s=dailyState(),sum=dailyCircuitSummary(day,s),cards=DAILY_GAMES.map(g=>dailyCardHtml(g,dailyRecord(day,g,s))).join('');
   let cal=dailyCalendar().reverse().map(x=>`<div class="day-dot level-${x.n}" title="${x.day} · ${x.n}/${DAILY_GAMES.length}${x.score==null?'':` · ${x.score}/${DAILY_GAMES.length*100}`}"><span>${new Date(x.day+'T12:00:00').getDate()}</span></div>`).join('');
   let circuitLabel=sum.complete?tr('dailyReport'):(sum.completed?tr('dailyResumeCircuit'):tr('dailyStartCircuit'));
@@ -504,7 +594,7 @@ function dailyView(){
 function launchDailyCircuit(day=localDay()){let next=dailyNextGame(day);if(!next)return dailyView();launchDaily(next,day)}
 function launchDaily(game,day=localDay()){
   if(!DAILY_GAMES.includes(game)||!dailySeedString(day,game))return false;
-  closePreviousAttempt();clearSaved();stopTimer();paused=false;setBusy(true);current={game,diff:DAILY_DIFFICULTY,daily:true,dailyDay:day};
+  closePreviousAttempt();clearSaved();stopTimer();paused=false;setBusy(true);globalThis.QuadludCoachSession?.invalidate();current={game,diff:DAILY_DIFFICULTY,daily:true,dailyDay:day};
   requestAnimationFrame(()=>{try{
     let g=dailyBuildCandidate(day,game);if(!g)throw new Error('Daily generation failed');dailyInstallCandidate(game,g,day);
     historyInit(true);diagnosticStart('daily');updateHistoryButtons();statsStart(current);startTimer(true,0,false);saveCurrent();haptic(8)
@@ -515,9 +605,18 @@ function haptic(ms=12){WebPlatform.haptics.vibrate(ms)}
 function setBusy(on,label=null){label=label||tr('generating');document.body.classList.toggle('busy',!!on);document.body.setAttribute('aria-busy',String(!!on));let x=$('#busyOverlay');if(x){x.hidden=!on;x.setAttribute('aria-busy',String(!!on));let s=x.querySelector('span');if(s)s.textContent=label}}
 function pressFeedback(el){if(!el)return;el.addEventListener('pointerdown',()=>el.classList.add('pressed'),{passive:true});for(let ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>el.classList.remove('pressed'),{passive:true})}
 
-function showToast(t){toast.textContent=t;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1400)}
+let toastTimer;
+function showToast(t){
+  clearTimeout(toastTimer);
+  toast.textContent=t;
+  toast.classList.add('show');
+  toastTimer=setTimeout(()=>{
+    toastTimer=undefined;
+    toast.classList.remove('show');
+  },1400);
+}
 
-function closeHintNotice(){let n=$('#hintNotice');if(n)n.remove()}
+function closeHintNotice(){globalThis.QuadludMoveTrust?.revokeReturn?.();globalThis.QuadludMobileCoachUi?.withdraw?.();let n=$('#hintNotice');if(n)n.remove()}
 function clampHintPosition(n,left,top){
   let w=n.offsetWidth||Math.min((window.innerWidth||390)*.92,520),h=n.offsetHeight||130,pad=8,W=window.innerWidth||390,H=window.innerHeight||844;
   return [Math.max(pad,Math.min(left,W-w-pad)),Math.max(pad,Math.min(top,H-h-pad))]
@@ -544,10 +643,10 @@ function renderTimer(final=false){timerEl.textContent=fmt(timerSeconds());timerE
 function resetTimerDisplay(){timerEl.textContent='00:00';timerEl.hidden=!UI_FEATURES.liveTimer}
 function startTimer(reset=true,initial=0,isPaused=false){stopTimer(false);elapsedBase=reset?initial:timerSeconds();paused=isPaused;startedAt=paused?0:WebPlatform.clock.nowMs();renderTimer(false);if(!paused)tick=setInterval(()=>{renderTimer(false);if(current)saveCurrent()},1000)}
 function stopTimer(commit=true){if(commit&&!paused&&startedAt){elapsedBase=timerSeconds();startedAt=0}if(tick)clearInterval(tick);tick=null}
-function togglePause(){if(!current||current.completed)return;if(paused){paused=false;startedAt=WebPlatform.clock.nowMs();tick=setInterval(()=>{renderTimer();if(current)saveCurrent()},1000);showToast('Chrono repris')}else{elapsedBase=timerSeconds();startedAt=0;paused=true;if(tick)clearInterval(tick);tick=null;showToast('Chrono en pause')}updatePauseButton();saveCurrent()}
+function togglePause(){globalThis.QuadludMoveTrust?.clearExplanation?.();globalThis.QuadludMobileCoachUi?.withdrawPlacement?.();globalThis.QuadludCoachSession?.dismissPreparation?.();globalThis.QuadludCoachSession?.rootTicket?.cancel();if(!current||current.completed)return;if(paused){paused=false;startedAt=WebPlatform.clock.nowMs();tick=setInterval(()=>{renderTimer();if(current)saveCurrent()},1000);showToast('Chrono repris')}else{elapsedBase=timerSeconds();startedAt=0;paused=true;if(tick)clearInterval(tick);tick=null;showToast('Chrono en pause')}updatePauseButton();saveCurrent()}
 function updatePauseButton(){let b=$('#pauseBtn');if(b)b.textContent=paused?tr('resume'):tr('pause');updateHistoryButtons()}
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-function modal(title,html){let old=$('#modal');if(old)a11yCloseDialog(old,false);document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="modal"><div class="sheet"><h2>${title}</h2>${html}<button class="btn primary" id="modalClose">${tr('closeHint')}</button></div></div>`);let root=$('#modal');$('#modalClose').onclick=()=>a11yCloseDialog(root);root.onclick=e=>{if(e.target===root)a11yCloseDialog(root)};a11yOpenDialog(root,'#modalClose')}
+function modal(title,html){globalThis.QuadludMobileCoachUi?.withdraw?.();let old=$('#modal');if(old)a11yCloseDialog(old,false);document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="modal"><div class="sheet"><h2>${title}</h2>${html}<button class="btn primary" id="modalClose">${tr('closeHint')}</button></div></div>`);let root=$('#modal');$('#modalClose').onclick=()=>a11yCloseDialog(root);root.onclick=e=>{if(e.target===root)a11yCloseDialog(root)};a11yOpenDialog(root,'#modalClose')}
 function confirmActionModal(title,html,confirmLabel,onConfirm){let old=$('#modal');if(old)a11yCloseDialog(old,false);document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="modal"><div class="sheet"><h2>${title}</h2>${html}<div class="modal-actions"><button class="btn" id="modalCancel">${tr('cancel')}</button><button class="btn danger" id="modalConfirm">${confirmLabel}</button></div></div></div>`);let root=$('#modal');$('#modalCancel').onclick=()=>a11yCloseDialog(root);$('#modalConfirm').onclick=()=>{a11yCloseDialog(root,false);onConfirm?.()};root.onclick=e=>{if(e.target===root)a11yCloseDialog(root)};a11yOpenDialog(root,'#modalCancel')}
 
 // ===== v2.11.0 — structured Logic Coach reasoning + branching move history =====
@@ -688,8 +787,47 @@ function masteryActionMatchesHint(h,action){
   }
   return (action.changes||[]).some(ch=>ch.row===h.r&&ch.column===h.c&&ch.to===expected)
 }
+globalThis.QuadludShownR4=(function makeShown(){
+ // Untracked harness sessions have no persistent attempt ID. Never adopt their serialized flags.
+ const transient=new WeakMap();
+ const tracked=c=>typeof c.attemptId==='string'&&!!c.attemptId;
+ const coord=x=>Number.isInteger(x)&&x>=0&&x<6;
+ function key(c){
+  if(!c||c.game!=='tango'||c.training||c.n!==6||!c.givens||!Array.isArray(c.edges))return null;
+  const givens=[...c.givens].sort((a,b)=>a-b);
+  return JSON.stringify([c.attemptId,c.diff,givens.map(i=>[i,c.state[Math.floor(i/6)][i%6]]),c.edges])
+ }
+ function slot(r,k,v){return coord(r)&&coord(k)&&(v===0||v===1)?(6*r+k)*2+v:-1}
+ function ledger(c,id){
+  const m=tracked(c)?c.r4Shown:transient.get(c);
+  return m?.schema===1&&m.key===id&&typeof m.bits==='string'&&m.bits.length===72&&/^[01]+$/.test(m.bits)?m.bits:null
+ }
+ function note(c,r,k,v){
+  const id=key(c),j=slot(r,k,v);
+  if(!id||j<0||c.state[r][k]!==-1)return false;
+  const bits=ledger(c,id)||'0'.repeat(72);
+  if(bits[j]==='1')return false;
+  const m={schema:1,key:id,bits:bits.slice(0,j)+'1'+bits.slice(j+1)};
+  if(tracked(c))c.r4Shown=m;else transient.set(c,m);
+  return true
+ }
+ function assisted(c,a){
+  if((!c?.r4Shown&&!transient.has(c))||a?.game!=='tango'||a.type!=='SET_SYMBOL'||a.changes?.length!==1)return false;
+  const {row:r,column:k,to:v}=a.changes[0],j=slot(r,k,v);
+  if(j<0||a.target?.row!==r||a.target?.column!==k||c.state[r][k]!==v)return false;
+  const id=key(c);return !!id&&ledger(c,id)?.[j]==='1'
+ }
+ return Object.freeze({note,assisted})
+})();
 function masteryRecognizePlayerMove(beforeKey,action,error=null,audit=null){
   if(!current||current.training||error||!action||action.type==='COACH_APPLY')return false;
+  if(current.game==='tango'&&globalThis.QuadludMoveTrust?.consumeExplanation?.(current,beforeKey,action)){
+    // One cumulative where + why sample, never a reveal or a Coach activation.
+    masteryRecord('T_RELATION_OPPOSITE','where3');
+    masteryRecord('T_RELATION_OPPOSITE','why3');
+    return false
+  }
+  if(globalThis.QuadludShownR4?.assisted(current,action)){current.masteryPendingAid=null;return false}
   if(audit?.status==='justified'&&audit.technique){
     let p=current.masteryPendingAid,t=Array.isArray(audit.target?.[0])?audit.target[0]:audit.target;
     if(p&&p.technique===audit.technique&&t&&p.target?.[0]===t[0]&&p.target?.[1]===t[1]){current.masteryPendingAid=null;return false}
@@ -712,7 +850,7 @@ function masteryTechniqueCard(id,counts){
   </article>`
 }
 function masteryView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let s=safeStats(),all=effectiveMasteryByTechnique(s),games=GAME_IDS;
   let gm=games.map(g=>[g,masteryGameMetrics(g,all)]),globalCounts=emptyMasteryCounts();
   for(let [,m] of gm)globalCounts=masteryMergeCounts(globalCounts,m);
@@ -776,7 +914,7 @@ function learningCard(id,stats){
   </article>`
 }
 function learningView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let s=safeStats(),games=GAME_IDS,done=learningCompletedCount(s),total=activeTechniqueIds().length;
   let sections=games.map(g=>`<section class="learning-game"><h2>${gameLabel(g)}</h2><div class="learning-grid">${techniqueIdsForGame(g).map(id=>learningCard(id,s)).join('')}</div></section>`).join('');
   app.innerHTML=`<section class="panel learning-panel"><div class="stats-head"><div><h1>${tr('learn')}</h1><p>${tr('learnSub')}</p></div><button class="btn" id="learningBack">${tr('back')}</button></div>
@@ -784,7 +922,7 @@ function learningView(){
   $('#learningBack').onclick=home;app.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>lessonView(b.dataset.lesson));app.querySelectorAll('button').forEach(pressFeedback)
 }
 function lessonView(id){
-  if(!PEDAGOGY_TECHNIQUES[id])return learningView();if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(!PEDAGOGY_TECHNIQUES[id])return learningView();if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let s=safeStats(),b=learningBucket(s,id),p=learningProgressValue(b);
   app.innerHTML=`<section class="panel lesson-panel"><div class="stats-head"><div><h1>${tr('lesson')} — ${techniqueTitle(id)}</h1><p>${gameLabel(PEDAGOGY_TECHNIQUES[id].game)}</p></div><button class="btn" id="lessonBack">${tr('back')}</button></div>
     ${lessonStepsHtml(id,b)}${lessonExplanationHtml(id)}
@@ -893,7 +1031,7 @@ function trainingCard(id,all,stats,recommended){
   return `<article class="training-card ${id===recommended?'recommended':''}"><div class="training-card-head"><div><b>${techniqueTitle(id)}</b><code>${id}</code></div><strong>${score}</strong></div><small>R${x.rank} · ${tr(masteryLevel(m).key)}</small>${rec}<div class="training-card-stats"><span>${tr('trainingCompleted')} <b>${b.completed}</b></span><span>${tr('trainingAttempts')} <b>${b.attempts}</b></span></div><div class="training-card-actions"><button class="btn" data-learn-from-training="${id}">${tr('learn')}</button><button class="btn primary training-start" data-tech="${id}">${tr('trainTechnique')}</button></div></article>`
 }
 function trainingView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let s=safeStats(),all=effectiveMasteryByTechnique(s),recommended=trainingRecommendedId(all),games=GAME_IDS;
   let sections=games.map(g=>`<section class="training-game"><h2>${gameLabel(g)}</h2><div class="training-grid">${techniqueIdsForGame(g).map(id=>trainingCard(id,all,s,recommended)).join('')}</div></section>`).join('');
   app.innerHTML=`<section class="panel training-panel"><div class="stats-head"><div><h1>${tr('training')}</h1><p>${tr('trainingSub')}</p></div><button class="btn" id="trainingBack">${tr('back')}</button></div>${sections}</section>`;
@@ -916,7 +1054,7 @@ function trainingHintForId(id,deadline=WebPlatform.clock.nowMs()+1800){
 function trainingRandomProgress(game,base,p){return gamePedagogy(game).training.randomProgress({base,p})}
 function trainingAdvancedFixture(id){let x=PEDAGOGY_TECHNIQUES[id],lifecycle=x?GameRegistry.requireCapability(x.game,'pedagogyLifecycle'):null;return typeof lifecycle?.trainingFixture==='function'?lifecycle.trainingFixture(id):null}
 function trainingLoadAdvancedFixture(id,deadline){
-  let raw=trainingAdvancedFixture(id);if(!raw)return null;let c=JSON.parse(JSON.stringify(raw));if(Array.isArray(c.givens))c.givens=new Set(c.givens);if(Array.isArray(c.empty))c.empty=new Set(c.empty);current=c;current.training=true;let h=trainingHintForId(id,deadline);if(!h){current=null;return null}return h
+  let raw=trainingAdvancedFixture(id);if(!raw)return null;let c=JSON.parse(JSON.stringify(raw));if(Array.isArray(c.givens))c.givens=new Set(c.givens);if(Array.isArray(c.empty))c.empty=new Set(c.empty);current=c;current.training=true;let h=trainingHintForId(id,deadline);if(!h){globalThis.QuadludCoachSession?.invalidate();current=null;return null}return h
 }
 function trainingBuildAdvanced(id,deadline){
   let fixture=trainingLoadAdvancedFixture(id,deadline);if(fixture)return fixture;let x=PEDAGOGY_TECHNIQUES[id],diff=trainingDifficulty(id);
@@ -1073,7 +1211,21 @@ function reasoningPresenter(game){
 function cloneGrid(x){return SessionCore.cloneGrid(x)}
 function puzzleSnapshot(){return SessionHistory.puzzleSnapshot(current)}
 function historySnapshotKey(s=puzzleSnapshot()){return SessionCore.snapshotKey(s)}
-function historyInit(force=false){return SessionHistory.ensureHistory(current,force)}
+// Verify the printed clues at installation/resume. No private values go to the Coach.
+function validPrintedTangoRoot(c,h){
+  if(c?.game!=='tango'||c.training||c.daily||c.challenge||c.learning)return;
+  try{
+    const g=c.generationStats,a=globalThis.QuadludTangoRuntimePoolData.pools[c.diff].find(x=>x.id===g.poolEntryId);
+    if(!a||g.fingerprint!==a.fingerprint||g.poolFingerprint!==a.fingerprint||
+       g.poolVersion!==globalThis.QuadludTangoRuntimePoolData.version||
+       JSON.stringify([a.givens,a.edges])!==JSON.stringify([[...c.givens],c.edges]))return;
+    const rows=h.nodes.h0.snapshot.state;
+    if(rows.length!==6||rows.some((row,r)=>row.length!==6||row.some((v,k)=>
+      a.givens.includes(6*r+k)?v!==a.solution[r][k]:v!==-1)))return;
+    return true;
+  }catch{}
+}
+function historyInit(force=false,prepared=false){if(force){globalThis.QuadludTangoPlacement?.cancel();globalThis.QuadludMobileCoachUi?.withdraw?.();globalThis.QuadludCoachSession?.transition();}const h=SessionHistory.ensureHistory(current,force&&!prepared);if(force&&current?.game==='tango')globalThis.QuadludCoachSession?.rememberRoot?.(current,h);if(force&&freshTangoSessions.delete(current))globalThis.QuadludCoachSession?.rootTicket?.capture(h);return h}
 function historyNode(){return SessionHistory.historyNode(current)}
 function historyCanUndo(){if(!current)return false;if(postVictoryReviewCanUndo(current))return true;return !current.completed&&!paused&&SessionHistory.canUndo(current)}
 function historyRedoTarget(){return SessionHistory.redoTarget(current)}
@@ -1139,7 +1291,7 @@ function applyAuditResult(node,result){
   refreshReasoningAudit()
 }
 function syncReasoningAuditFromHistory(){
-  let n=historyNode();current.lastMoveAudit=n?.justification?{...n.justification,historyNode:n.id,parentNode:n.parent}:null;refreshReasoningAudit()
+  let n=historyNode(),j=n?.placement?QuadludTangoPlacement.read(n):n?.justification;current.lastMoveAudit=j?{...j,historyNode:n.id,parentNode:n.parent}:null;refreshReasoningAudit()
 }
 function auditTargetCells(node){
   let t=node?.justification?.target;
@@ -1267,11 +1419,11 @@ function refreshExplorationPanel(){
 function startExploration(){
   if(!current||current.completed||paused||current.training)return false;
   let h=historyInit(),cursor=h.cursor;
-  current.exploration={schema:1,active:true,branchPoint:cursor,startedAt:WebPlatform.clock.nowMs(),returns:0,analyses:0,kept:0};
+  globalThis.QuadludCoachSession?.transition();current.exploration={schema:1,active:true,branchPoint:cursor,startedAt:WebPlatform.clock.nowMs(),returns:0,analyses:0,kept:0};
   closeHintNotice();refreshExplorationPanel();diagnosticPedagogy('exploration','start');saveCurrent();showToast(tr('testHypothesis'));return true
 }
 function closeExploration(){
-  let e=explorationState();if(!e)return false;e.active=false;e.closedAt=WebPlatform.clock.nowMs();refreshExplorationPanel();diagnosticPedagogy('exploration','close');saveCurrent();return true
+  let e=explorationState();if(!e)return false;globalThis.QuadludCoachSession?.transition();e.active=false;e.closedAt=WebPlatform.clock.nowMs();refreshExplorationPanel();diagnosticPedagogy('exploration','close');saveCurrent();return true
 }
 function setHistoryCursor(id){
   let h=current?.moveHistory,n=h?.nodes?.[id];if(!n||current.completed||paused)return false;
@@ -1289,7 +1441,7 @@ function keepExplorationBranch(){
   let e=explorationState(),h=current?.moveHistory;if(!e?.active||h.cursor===e.branchPoint)return false;
   let path=historyPathFrom(e.branchPoint,h.cursor),parent=e.branchPoint;
   for(let id of path){let p=h.nodes[parent];if(p?.children?.includes(id))p.preferred=id;parent=id}
-  e.kept=(e.kept||0)+1;e.keptNode=h.cursor;e.active=false;e.closedAt=WebPlatform.clock.nowMs();refreshExplorationPanel();diagnosticPedagogy('exploration','keep-branch');saveCurrent();showToast(tr('branchKept'));return true
+  e.kept=(e.kept||0)+1;e.keptNode=h.cursor;globalThis.QuadludCoachSession?.transition();e.active=false;e.closedAt=WebPlatform.clock.nowMs();refreshExplorationPanel();diagnosticPedagogy('exploration','keep-branch');saveCurrent();showToast(tr('branchKept'));return true
 }
 function explorationContradiction(){
   let errors=currentVisibleErrors();if(errors.length)return {bad:true,kind:'rules',html:errors.map(e=>`<b>${errorRuleTitle(e)}</b><br>${errorDetailedMessage(e)}`).join('<hr>')};
@@ -1325,17 +1477,29 @@ function normalizeHistoryAction(action,beforeKey=null,after=null){return Session
 function historyRecord(action='MOVE',beforeKey=null){
   if(!current)return false;
   let rec=SessionHistory.recordHistory(current,action,beforeKey);if(!rec.changed){diagnosticRecord('action.not-applied',{action:diagnosticAction(action),reason:rec.reason||'not-applied'});AudioEvents.action({applied:false,action});updateHistoryButtons();return false}
-  let {node,parent,normalized,existing,hadAlternative}=rec;
+  closeHintNotice();current.hintFlow=null;
+  let {node,parent,normalized,existing,hadAlternative}=rec;if(existing&&current.game==="tango"&&node.expertIntegrity!==undefined)delete node.expertIntegrity;
   let err=analyzeCurrentError(normalized);node.error=err?{...err,historyNode:node.id,parentNode:parent.id}:null;
   current.lastError=node.error?{...node.error}:null;if(node.error)errorUsage('detected',node.error.technique||null);
-  let audit=evaluateMoveJustification(beforeKey,normalized,node.error);applyAuditResult(node,audit);explorationOnRecordedNode(node);
-  masteryRecognizePlayerMove(beforeKey,normalized,node.error,audit);if(current.training&&!node.error)trainingMoveCompleted(normalized);refreshErrorCoach();updateHistoryButtons();
-  diagnosticRecordedHistory(rec);AudioEvents.action({applied:true,error:node.error,action:normalized});return true
+  if(normalized.type==='COACH_APPLY')globalThis.QuadludGameSessionAdapters?.[current.game]?.recordGuidedEvidence?.(current,rec);
+  const deferred=current.game==='tango'&&globalThis.QuadludTangoPlacement?.start(rec,beforeKey);
+  if(!deferred&&node.placement)delete node.placement;
+  const retry=existing&&current.game==='queens'&&current.attemptId;
+  const audit=deferred?null:evaluateMoveJustification(beforeKey,normalized,node.error);
+  if(retry&&current?.attemptId===retry)gameSessionLifecycle('queens').prepareRepeatAudit?.(current,rec,beforeKey,audit);
+  if(deferred)syncReasoningAuditFromHistory();
+  else applyAuditResult(node,audit);
+  if(!existing&&audit)gameSessionLifecycle(current.game).recordFirstAssessment?.(current,rec);
+  explorationOnRecordedNode(node);
+  if(!deferred)masteryRecognizePlayerMove(beforeKey,normalized,node.error,audit);
+  if(current.training&&!node.error)trainingMoveCompleted(normalized);refreshErrorCoach();updateHistoryButtons();
+  globalThis.QuadludCoachSession?.transition(!existing&&action==='MOVE'?'first':null,action==='MOVE'?node:null);diagnosticRecordedHistory(rec);AudioEvents.action({applied:true,error:node.error,action:normalized});return true
 }
 function restorePuzzleSnapshot(s){
+  globalThis.QuadludTangoPlacement?.cancel();
   if(!current||!s||s.game!==current.game)return false;
   current.hintFlow=null;current.walkthroughResume=null;current.lastReasoning=null;current.lastError=null;current.lastMoveAudit=null;current.masteryPendingAid=null;clearHintFocus();clearErrorFocus();closeHintNotice();cancelVictoryPresentation(true);
-  if(!SessionHistory.applyPuzzleSnapshot(current,s))return false;
+  globalThis.QuadludCoachSession?.transition('restore');if(!SessionHistory.applyPuzzleSnapshot(current,s))return false;
   drawGameUi(current);
   status('',true);updateScoreFlags();return true
 }
@@ -1350,7 +1514,14 @@ function redoMoves(count=1){
   let step=SessionHistory.redoHistory(current,count),moved=step.moved;if(!moved){updateHistoryButtons();return 0}
   restorePuzzleSnapshot(step.snapshot);syncErrorFromHistory();syncReasoningAuditFromHistory();trainingSyncPath();updateHistoryButtons();refreshExplorationPanel();diagnosticRecord('history.redo',{requested:count,moved,cursor:step.history.cursor,postVictoryReview:reviewActive});AudioEvents.emit('REDO');let refinished=reviewActive&&maybeAutoFinish();if(!refinished)saveCurrent();haptic(7);return moved
 }
-function updateHistoryButtons(){let u=$('#undoBtn'),r=$('#redoBtn');if(u)u.disabled=!historyCanUndo();if(r)r.disabled=!historyCanRedo()}
+function cancelDirectSun(){
+  const sun=$('#directSunBtn');
+  if(!sun)return;
+  sun.disabled=!!(paused||current?.completed);
+  if(sun.getAttribute('aria-pressed')==='true')sun.dispatchEvent(new Event('cancel'));
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelDirectSun()});
+function updateHistoryButtons(){cancelDirectSun();let u=$('#undoBtn'),r=$('#redoBtn');if(u)u.disabled=!historyCanUndo();if(r)r.disabled=!historyCanRedo()}
 function historySummary(){return SessionHistory.summary(current)}
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||String(e.key).toLowerCase()!=='z')return;
@@ -1408,7 +1579,27 @@ function persistencePayloadValid(x){
   let fingerprint=persistenceFingerprint(c);if((x.puzzleFingerprint||null)!==(fingerprint||null)||!persistenceCertifiedProfileValid(c,fingerprint))return false;
   return Number.isFinite(Number(x.elapsed))&&Number(x.elapsed)>=0&&typeof x.paused==='boolean'&&persistencePostVictoryReviewValid(c,x.elapsed,x.paused)
 }
-function saveCurrent(){if(!current||current.completed||current.trainingCompleted)return;try{walkthroughSanitizeResumeForCurrent();let c=plainCurrent();if(!persistenceHistoryValid(c))return;let fingerprint=persistenceFingerprint(c);if(!persistenceCertifiedProfileValid(c,fingerprint))return;let payload=DataSerialization.createSaveEnvelope({schema:SAVE_SCHEMA,baseline:PERSISTENCE_BASELINE,version:VERSION,contract:persistenceContract(),puzzleFingerprint:fingerprint,current:c,elapsed:timerSeconds(),paused:!!paused,savedAt:WebPlatform.clock.nowMs()});PersistentData.save.write(payload)}catch(_){}}
+function reportSaveResult(session,ok){
+  if(current!==session)return ok;
+  let note=$('#saveRejected');
+  if(ok){note?.remove();return true}
+  if(!note){
+    note=document.createElement('div');note.id='saveRejected';
+    const message=document.createElement('p'),retry=document.createElement('button');
+    message.setAttribute('role','alert');
+    retry.id='retrySave';retry.type='button';retry.className='btn primary';
+    note.append(message,retry);app.prepend(note);
+  }
+  const retry=note.querySelector('button');
+  note.querySelector('p').textContent=tr('saveRejected');
+  retry.textContent=tr('retrySave');
+  retry.onclick=()=>{
+    if(current!==session||!note.isConnected)return;
+    if(saveCurrent()===true)showToast(tr('savedProgress'));
+  };
+  return false
+}
+function saveCurrent(beforeExit=false){if(!current||current.completed||current.trainingCompleted)return;try{walkthroughSanitizeResumeForCurrent();let c=plainCurrent();if(!persistenceHistoryValid(c))return;let fingerprint=persistenceFingerprint(c);if(!persistenceCertifiedProfileValid(c,fingerprint))return;let payload=DataSerialization.createSaveEnvelope({schema:SAVE_SCHEMA,baseline:PERSISTENCE_BASELINE,version:VERSION,contract:persistenceContract(),puzzleFingerprint:fingerprint,current:c,elapsed:timerSeconds(),paused:!!paused,savedAt:WebPlatform.clock.nowMs()});if(beforeExit===true&&!persistencePayloadValid(payload))return reportSaveResult(current,false);return reportSaveResult(current,PersistentData.save.write(payload)===true)}catch(_){return reportSaveResult(current,false)}}
 function getSaved(){return PersistentData.save.read({validate:persistencePayloadValid})}
 function clearSaved(){PersistentData.save.clear()}
 
@@ -1440,7 +1631,7 @@ function portableDailyValid(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;let entries=Object.entries(raw);if(entries.length>USER_DATA_MAX_DAILY_RECORDS)return false;
   for(const [key,r] of entries){
     if(!r||typeof r!=='object'||Array.isArray(r)||!/^\d{4}-\d{2}-\d{2}:[a-z][a-z0-9-]*$/.test(key))return false;
-    let split=key.lastIndexOf(':'),day=key.slice(0,split),game=key.slice(split+1);if(!GameRegistry.hasGame(game)||r.day!==day||r.game!==game||r.dailySchema!==DAILY_SCHEMA||r.dailyGenerator!==DAILY_GENERATOR||!['solved','revealed','abandoned'].includes(r.outcome))return false;
+    let split=key.lastIndexOf(':'),day=key.slice(0,split),entry=key.slice(split+1),game=entry==="tango-g2"?"tango":entry;if(!GameRegistry.hasGame(game)||r.day!==day||r.game!==game||r.dailySchema!==DAILY_SCHEMA||r.dailyGenerator!==(entry==="tango-g2"?2:DAILY_GENERATOR)||!['solved','revealed','abandoned'].includes(r.outcome))return false;
     if(!portableFiniteNonNegative(r.seconds)||!portableFiniteNonNegative(r.completedAt)||r.best!=null&&!portableFiniteNonNegative(r.best))return false;
     if(r.fingerprint!=null&&(typeof r.fingerprint!=='string'||!/^qfp1-[0-9a-f]{32}$/.test(r.fingerprint)))return false;
     if(r.outcome==='solved'&&r.official===true){if(!portableFiniteNonNegative(r.logicScore)||r.logicScore>100||!Number.isInteger(r.helpStage)||r.helpStage<0||r.helpStage>4)return false}
@@ -1473,8 +1664,8 @@ function createUserDataExport(){
   if(current&&!current.completed)saveCurrent();let data=userDataSnapshot();
   return DataSerialization.createUserDataPackage({sourceVersion:VERSION,persistenceBaseline:PERSISTENCE_BASELINE,exportedAt:WebPlatform.clock.nowIso(),...data})
 }
-function importUserDataPackage(pkg){let bundle=portableImportBundle(pkg);replacePortableData(bundle);stopTimer();resetTimerDisplay();current=null;paused=false;elapsedBase=0;startedAt=0;applyPrefs();updateI18n();return bundle}
-function eraseAllUserData(){let results=[PersistentData.save.clear(),PersistentData.stats.clear(),PersistentData.daily.clear(),PersistentData.preferences.clear()];discardLegacyPersistence();stopTimer();resetTimerDisplay();current=null;paused=false;elapsedBase=0;startedAt=0;applyPrefs();updateI18n();return results.every(Boolean)}
+function importUserDataPackage(pkg){let bundle=portableImportBundle(pkg);replacePortableData(bundle);stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;paused=false;elapsedBase=0;startedAt=0;applyPrefs();updateI18n();return bundle}
+function eraseAllUserData(){let results=[PersistentData.save.clear(),PersistentData.stats.clear(),PersistentData.daily.clear(),PersistentData.preferences.clear()];discardLegacyPersistence();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;paused=false;elapsedBase=0;startedAt=0;applyPrefs();updateI18n();return results.every(Boolean)}
 function privacyInfoModal(){modal(tr('privacyTitle'),`<p>${tr('privacyText')}</p><p><b>${tr('privateExportNote')}</b> ${tr('privacyPrivateExport')}</p><p>${tr('privacyEraseScope')}</p>`)}
 function downloadUserDataExport(){
   try{let pkg=createUserDataExport(),text=DataSerialization.stringify(pkg),day=WebPlatform.clock.nowIso().slice(0,10);if(!WebPlatform.files.downloadText(text,{filename:`QUADLUD-user-data-${day}.json`,type:'application/json'}))throw new Error('download-unavailable');showToast(tr('exportDone'));return pkg}catch(_){showToast(tr('exportFailed'));return null}
@@ -1486,7 +1677,7 @@ globalThis.QuadludUserData=Object.freeze({createExport:createUserDataExport,vali
 $('#homeBtn').onclick=home;$('#themeBtn').onclick=cycleTheme;
 
 function statsView(){
-  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();
+  if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();
   let {s,success,avg,streak}=statsSummary(),games=GAME_IDS;
   let rows=games.map(g=>{let bs=['easy','medium','hard','expert'].map(d=>s.byGame?.[g]?.[d]).filter(Boolean),started=bs.reduce((a,b)=>a+(b.started||0),0),solved=bs.reduce((a,b)=>a+(b.solved||0),0),total=bs.reduce((a,b)=>a+(b.totalSeconds||0),0),best=bs.map(b=>b.best).filter(v=>v!=null);return `<div class="stat-game"><b>${gameLabel(g)}</b><span>${solved}/${started} ${tr('solved')}</span><span>${solved?fmt(Math.round(total/solved)):'—'} ${tr('average')}</span><span>${best.length?fmt(Math.min(...best)):'—'} ${tr('record')}</span></div>`}).join('');
   let hist=s.history.slice(0,20).map(x=>`<div class="history-row"><span><b>${gameLabel(x.game)}</b> · ${DIFF[x.diff]}</span><span>${x.outcome==='solved'?tr('solvedStatus'):x.outcome==='revealed'?tr('revealedStatus'):x.outcome==='abandoned'?tr('abandonedStatus'):tr('finishedStatus')} · ${fmt(x.seconds)} ${aidBadges(x,true)}</span><small>${new Date(x.ts).toLocaleDateString(dateLocale())}</small></div>`).join('')||`<p class="empty-state">${tr('none')}</p>`;
@@ -1495,7 +1686,22 @@ function statsView(){
   <h2>${tr('byGame')}</h2><div class="stat-games">${rows}</div><h2>${tr('history')}</h2><div class="history-list">${hist}</div></section>`;
   $('#statsBack').onclick=home;app.querySelectorAll('button').forEach(pressFeedback)
 }
-function home(){if(current&&!current.completed)saveCurrent();stopTimer();resetTimerDisplay();current=null;updateI18n();let saved=getSaved();app.innerHTML=`<section class="hero"><h1>${tr('homeTitle')}</h1><p>${tr('homeSub')}</p></section>${saved?`<button class="resume-card" id="resumeBtn"><b>${tr('resume')} ${gameLabel(saved.current.game)}</b><span>${DIFF[saved.current.diff]} · ${fmt(saved.elapsed||0)}</span></button>`:''}<section class="cards">${GAME_IDS.map(g=>`<button class="game-card" data-g="${g}"><span class="game-icon" aria-hidden="true">${gameIcon(g)}</span><span><h2>${gameLabel(g)}</h2><p>${gameDescription(g)}</p></span></button>`).join('')}</section><button class="daily-card" id="dailyBtn"><span>◆</span><b>${tr('daily')}</b><small>${dailyHomeLine()}</small></button><button class="stats-card challenge-home-card" id="challengeBtn"><span>↗</span><b>${tr('challenge')}</b><small>${tr('challengeSub')}</small></button><button class="stats-card" id="statsBtn"><span>▥</span><b>${tr('stats')}</b><small>${tr('statsSub')}</small></button><button class="stats-card mastery-home-card" id="masteryBtn"><span>◎</span><b>${tr('mastery')}</b><small>${tr('masterySub')}</small></button><button class="stats-card learning-home-card" id="learnBtn"><span>◉</span><b>${tr('learn')}</b><small>${tr('learnSub')}</small></button><button class="stats-card training-home-card" id="trainingBtn"><span>◇</span><b>${tr('training')}</b><small>${tr('trainingSub')}</small></button><button class="settings-card" id="settingsBtn"><span>⚙︎</span><b>${tr('prefs')}</b><small>${tr('prefsSub')}</small></button><button class="settings-card" id="aboutBtn"><span>ⓘ</span><b>${tr('about')}</b><small>${tr('aboutSub')}</small></button><div class="footer-note">QUADLUD v${VERSION} · © 2026 Serge Benoliel</div>`;
+function canLeaveGame(){
+  if(!current||current.completed||current.trainingCompleted)return true;
+  const session=current,ok=saveCurrent(true);
+  if(session!==current)return false;
+  if(ok===undefined)return reportSaveResult(session,false);
+  return ok===true
+}
+function home(){closeHintNotice();if(!canLeaveGame())return;globalThis.QuadludTangoPlacement?.cancel();stopTimer();resetTimerDisplay();globalThis.QuadludCoachSession?.invalidate();current=null;updateI18n();let saved=getSaved();app.innerHTML=`<section class="hero"><h1>${tr('homeTitle')}</h1><p>${tr('homeSub')}</p></section>${saved?`<button class="resume-card" id="resumeBtn"><b>${tr('resume')} ${gameLabel(saved.current.game)}</b><span>${DIFF[saved.current.diff]} · ${fmt(saved.elapsed||0)}</span></button>`:''}<section class="cards">${GAME_IDS.map(g=>`<button class="game-card" data-g="${g}"><span class="game-icon" aria-hidden="true">${gameIcon(g)}</span><span><h2>${gameLabel(g)}</h2><p>${gameDescription(g)}</p></span></button>`).join('')}</section><button class="daily-card" id="dailyBtn"><span>◆</span><b>${tr('daily')}</b><small>${dailyHomeLine()}</small></button><button class="stats-card challenge-home-card" id="challengeBtn"><span>↗</span><b>${tr('challenge')}</b><small>${tr('challengeSub')}</small></button><button class="stats-card" id="statsBtn"><span>▥</span><b>${tr('stats')}</b><small>${tr('statsSub')}</small></button><button class="stats-card mastery-home-card" id="masteryBtn"><span>◎</span><b>${tr('mastery')}</b><small>${tr('masterySub')}</small></button><button class="stats-card learning-home-card" id="learnBtn"><span>◉</span><b>${tr('learn')}</b><small>${tr('learnSub')}</small></button><button class="stats-card training-home-card" id="trainingBtn"><span>◇</span><b>${tr('training')}</b><small>${tr('trainingSub')}</small></button><button class="settings-card" id="settingsBtn"><span>⚙︎</span><b>${tr('prefs')}</b><small>${tr('prefsSub')}</small></button><button class="settings-card" id="aboutBtn"><span>ⓘ</span><b>${tr('about')}</b><small>${tr('aboutSub')}</small></button><div class="footer-note">QUADLUD v${VERSION} · © 2026 Serge Benoliel</div>`;
+const picker=document.createElement('details');
+picker.className='pool446';
+picker.innerHTML='<summary>'+gameLabel('tango')+' · '+(lang()==='fr'?'Choisir une grille':'Choose a grid')+'</summary><select aria-label="'+gameLabel('tango')+'"></select><button class="btn">'+(lang()==='fr'?'Jouer':'Play')+'</button>';
+const select=picker.querySelector('select');
+for(const d of Object.keys(DIFF))for(const id of globalThis.QuadludTangoPrecomputedPoolRuntime.ids(d))
+ select.add(new Option(DIFF[d]+' · '+id.split('-')[1],id));
+picker.querySelector('button').onclick=()=>launch('tango',select.value.split('-')[0],select.value);
+app.querySelector('.cards').after(picker);
 if(saved)$('#resumeBtn').onclick=resumeSaved;$('#dailyBtn').onclick=dailyView;$('#challengeBtn').onclick=()=>challengeView();$('#statsBtn').onclick=statsView;$('#masteryBtn').onclick=masteryView;$('#learnBtn').onclick=learningView;$('#trainingBtn').onclick=trainingView;$('#settingsBtn').onclick=settingsView;$('#aboutBtn').onclick=aboutView;app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>launch(b.dataset.g,'easy'));app.querySelectorAll('button').forEach(pressFeedback)}
 function gameLabel(g){let metadata=GameRegistry.getMetadata(g);return metadata?tr(metadata.labelKey):g}
 function gameDescription(g){let metadata=GameRegistry.getMetadata(g);return metadata?.descriptionKey?tr(metadata.descriptionKey):''}
@@ -1504,9 +1710,10 @@ function gameVictoryClass(g){return GameRegistry.getMetadata(g)?.victoryClass||'
 
 // ===== v2.21.4 — non-destructive logical walkthrough =====
 let walkthroughSession=null;
-function walkthroughRootSnapshot(){
+function walkthroughRootSnapshot(fromCoach=false){
   let h=current?.moveHistory,root=h?.nodes?.h0?.snapshot,historyRoot=root?JSON.parse(JSON.stringify(root)):null;
-  return gamePedagogy().walkthrough.rootSnapshot({historyRoot,puzzleSnapshot})
+  if(!historyRoot||historyRoot.game!==current.game)return null;
+  return gamePedagogy().walkthrough.rootSnapshot({historyRoot,puzzleSnapshot,fromCoach,empty:current?.empty})
 }
 function walkthroughVisibleClone(c,root){return c&&root?gamePedagogy(c.game).walkthrough.visibleClone(c,root):null}
 function walkthroughSnapshot(c){return gamePedagogy(c.game).walkthrough.snapshot(c)}
@@ -1527,17 +1734,28 @@ function walkthroughResumeAnchor(){
 function walkthroughStoredResume(){
   let r=current?.walkthroughResume,api=walkthroughNavigationApi(),anchor=walkthroughResumeAnchor();
   if(!r||r.schema!==1||r.game!==current?.game||r.anchor!==anchor||typeof r.atStart!=='boolean'||!api?.isPedagogyNavigation?.(r.navigation))return null;
-  return {schema:1,game:r.game,anchor:r.anchor,atStart:r.atStart,navigation:JSON.parse(JSON.stringify(r.navigation))}
+  return {schema:1,game:r.game,anchor:r.anchor,atStart:r.atStart,navigation:JSON.parse(JSON.stringify(r.navigation)),...(r.game==='tango'&&r.binding?{binding:structuredClone(r.binding)}:{})}
 }
 function walkthroughSanitizeResumeForCurrent(){
   if(!current?.walkthroughResume)return false;let r=current.walkthroughResume,api=walkthroughNavigationApi(),anchor=walkthroughResumeAnchor();
   if(r.schema!==1||r.game!==current.game||r.anchor!==anchor||typeof r.atStart!=='boolean'||!api?.isPedagogyNavigation?.(r.navigation)){current.walkthroughResume=null;return true}return false
 }
-function walkthroughPersistResume(){
-  let s=walkthroughSession,api=walkthroughNavigationApi(),anchor=walkthroughResumeAnchor();if(!current||!s||!anchor)return false;
+function privateRefusal(){
+ return lang()==='fr'?'Étape indisponible. Votre progression reste inchangée.':'Step unavailable. Your progress is unchanged.';
+}
+function walkthroughPersistResume(requireWrite=false){
+  let s=walkthroughSession,api=walkthroughNavigationApi(),anchor=walkthroughResumeAnchor();if(!current||!s||!anchor||s.independentStart)return false;
   let atStart=!!s.atStart||s.index===0,nav=atStart?api.definePedagogyNavigation({logicalMoveIndex:0,proofStepIndex:0}):s.navigation;
   if(!api?.isPedagogyNavigation?.(nav))return false;
-  current.walkthroughResume={schema:1,game:current.game,anchor,atStart,navigation:JSON.parse(JSON.stringify(nav))};saveCurrent();return true
+  let binding;
+  if(s.privatePlan){
+    if(s.stalled)return false;
+    try{binding=privateTutor.stamp(s)}
+    catch{ s.stalled=true;return false }
+  }
+  current.walkthroughResume={schema:1,game:current.game,anchor,atStart,navigation:JSON.parse(JSON.stringify(nav)),...(binding?{binding}:{})};
+  const saved=saveCurrent();
+  return !requireWrite||saved===true
 }
 function walkthroughRestoreResume(resume){
   let s=walkthroughSession,api=walkthroughNavigationApi();if(!s||!resume||!api?.isPedagogyNavigation?.(resume.navigation))return false;if(resume.atStart)return walkthroughSetStart();
@@ -1591,6 +1809,44 @@ function walkthroughBoardHtml(snapshot,target=null,deduction=null,options={}){
 }
 function walkthroughExplanationHtml(index){
   let s=walkthroughSession;if(index===0)return `<div class="walkthrough-explanation start"><b>${tr('walkthroughStart')}</b><p>${tr('walkthroughSub')}</p></div>`;
+  if(s.privatePlan){
+    const frame=s.moves[index-1],language=lang(),note=frame.caption[language];
+    const panel=document.createElement('div');
+    panel.className='walkthrough-explanation';
+    panel.dataset.scope=frame.scopeState;
+    const marker=frame.projection?.[language];
+    if(marker){
+      const badge=document.createElement('strong');
+      badge.style.cssText='text-wrap:balance;display:block;border:2px dashed currentColor;padding:5px';
+      badge.textContent=marker;
+      panel.append(badge);
+    }
+    const text=document.createElement('p');
+    text.textContent=note;
+    panel.append(text);
+    const link=frame.relationProof,unit=link?.details||frame.domainView;
+    if(unit){
+      const axis=unit.family==='row'?1:0;
+      const focus=link?[link.output.a[axis],link.output.b[axis]]:[frame.action.cell[axis]];
+      const labels=Array.from({length:6},(_,i)=>String.fromCharCode(65+(axis?unit.id:i))+((axis?i:unit.id)+1));
+      const table=document.createElement('table');
+      table.className='proof-patterns';
+      table.setAttribute('aria-label',language==='fr'?'Configurations possibles':'Possible patterns');
+      for(const [r,word] of [labels,...unit.domains].entries()){
+        const row=table.insertRow();
+        word.forEach((v,i)=>{
+          const cell=document.createElement(r?'td':'th');
+          if(!r)cell.scope='col';
+          cell.textContent=r?(v?'☀':'☾'):v;
+          if(r)cell.setAttribute('aria-label',language==='fr'?(v?'soleil':'lune'):(v?'sun':'moon'));
+          if(focus.includes(i))cell.className='proof-key';
+          row.append(cell);
+        });
+      }
+      panel.append(table);
+    }
+    return panel.outerHTML;
+  }
   let m=s.moves[index-1],p=m?.presentation;
   if(p){let move=p.metadata?.showTutorMove?(m.move||p.explanation?.move):null;return `<div class="walkthrough-explanation"><div class="walkthrough-tech"><b>${p.explanation?.title||tr('logic')}</b><span>${p.metadata?.walkthroughBadge||`R${p.rank}`}</span></div><p><b>${tr('where')} :</b> ${m.where||p.explanation?.where||''}</p><p><b>${tr('walkthroughWhy')}</b><br>${m.why||p.explanation?.why||''}</p>${move?`<p class="walkthrough-move"><b>${tr('hintMove')} :</b> ${move}</p>`:''}</div>`}
   let tech=m.technique?techniqueTitle(m.technique):techniqueTerm('contradiction'),rank=m.exhaustive?'R+':`R${m.rank}`;
@@ -1602,12 +1858,25 @@ function a11ySyncWalkthroughBoard(){
   cells.forEach((d,i)=>{let r=Math.floor(i/n),c=i%n,parts=[a11yCoord(r,c)],txt=(d.textContent||'').trim();if(txt)parts.push(txt);a11ySetCell(d,r,c,parts.join(', '),{readonly:true})});
 }
 function renderWalkthrough(options={}){
+  if(walkthroughSession?.privatePlan&&walkthroughSession.stalled){
+    app.innerHTML='<section class="panel walkthrough-panel"><p role="alert" style="margin-block-start:calc(3.5rem + env(safe-area-inset-top, 0px))">'+privateRefusal()+'</p><button class="btn" id="walkthroughClose">'+tr('walkthroughClose')+'</button></section>';
+    $('#walkthroughClose').onclick=closeWalkthrough;
+    a11yRestoreFocus('#walkthroughClose');
+    return;
+  }
   let s=walkthroughSession;if(!s)return;let atStart=!!s.atStart||s.index===0,i=atStart?0:s.index,snap=atStart?s.initial:s.moves[i-1].snapshot,target=walkthroughTarget(i),deduction=i>0?s.moves[i-1]?.deduction:null,previousSnapshot=i>0?(i===1?s.initial:s.moves[i-2]?.snapshot||null):null,animatePlacement=options.animatePlacement===true;
   let groups=walkthroughGroups(s),group=walkthroughCurrentGroup(),nav=s.navigation||walkthroughNavigationApi().definePedagogyNavigation({logicalMoveIndex:0,proofStepIndex:0}),logicalIndex=atStart?-1:nav.logicalMoveIndex,proofIndex=atStart?0:nav.proofStepIndex,lastLogical=groups.length?groups.at(-1).logicalMoveIndex:-1,lastProof=group?group.entries.length-1:0;
   let contradiction=s.logicContradiction?(gamePedagogy(s.base.game).walkthrough.contradictionText(s.logicContradiction)||tr('walkthroughStalled')):tr('walkthroughStalled'),atLastStage=!atStart&&logicalIndex===lastLogical&&proofIndex===lastProof,stateNote=s.done&&atLastStage?`<div class="walkthrough-complete">✓ ${tr('walkthroughComplete')}</div>`:s.stalled&&atLastStage?`<div class="walkthrough-stalled">⚠ ${contradiction}</div>`:'';
-  let total=s.done?groups.length:'…',progress=`${atStart?0:logicalIndex+1}/${total}`,nextDisabled=!atStart&&(s.done||s.stalled)&&logicalIndex===lastLogical;document.body.classList.add('tutor-active');
+  let total=s.privatePlan?s.total:s.done?groups.length:'…',progress=`${atStart?0:logicalIndex+1}/${total}`,nextDisabled=!atStart&&(s.done||s.stalled)&&logicalIndex===lastLogical;document.body.classList.add('tutor-active');
   app.innerHTML=`<section class="panel walkthrough-panel"><div class="stats-head walkthrough-head"><div><h1>${tr('walkthrough')}</h1><p>${gameLabel(s.base.game)} · ${DIFF[s.base.diff]}</p></div><button class="btn" id="walkthroughClose">${tr('walkthroughClose')}</button></div>${walkthroughBoardHtml(snap,target,deduction,{previousSnapshot,animatePlacement})}<div class="walkthrough-actions walkthrough-actions-top" role="group" aria-label="${a11yAttr(`${tr('walkthrough')} · ${tr('hintMove')}`)}"><button class="btn" id="walkthroughPrev" aria-label="${a11yAttr(`${tr('hintMove')} · ${tr('walkthroughPrevious')}`)}" ${atStart?'disabled':''}>← ${tr('walkthroughPrevious')}</button><button class="btn walkthrough-step-counter" id="walkthroughRestart" aria-label="${a11yAttr(`${tr('hintMove')} · ${tr('walkthroughRestart')}`)}" ${atStart?'disabled':''} title="${tr('walkthroughRestart')}">${tr('walkthroughStep')} ${progress} · ↺</button><button class="btn primary" id="walkthroughNext" aria-label="${a11yAttr(`${tr('hintMove')} · ${tr('walkthroughNext')}`)}" ${nextDisabled?'disabled':''}>${tr('walkthroughNext')} →</button></div><div class="walkthrough-scroll" aria-live="polite" aria-atomic="false"><p class="walkthrough-help-note">💡 ${tr('walkthroughCountsAsHelp')}</p>${walkthroughProofControls()}${walkthroughExplanationHtml(i)}${stateNote}</div></section>`;
-  a11ySyncWalkthroughBoard();gamePedagogy(s.base.game).walkthrough.afterRender(app.querySelector('.walkthrough-board'),s.base);
+  a11ySyncWalkthroughBoard();
+  if(s.privatePlan){
+   paintTrial();
+   fitTutorLabels(app.querySelector('.walkthrough-board'));
+   const label=app.querySelector('.walkthrough-head p');
+   if(label)label.textContent+=' · '+current.generationStats.poolEntryId.split('-')[1];
+  }
+  gamePedagogy(s.base.game).walkthrough.afterRender(app.querySelector('.walkthrough-board'),s.base);
   $('#walkthroughClose').onclick=closeWalkthrough;
   $('#walkthroughPrev').onclick=()=>{let nav=s.navigation;if(s.atStart||s.index===0)return;if(nav?.logicalMoveIndex>0)walkthroughSetPosition(nav.logicalMoveIndex-1,0);else walkthroughSetStart();diagnosticRecord('tutor.previous',{index:s.index,moves:s.moves.length});renderWalkthrough({focusSelector:'#walkthroughPrev',focusFallback:'#walkthroughNext',announceNavigation:'logical'})};
   $('#walkthroughRestart').onclick=()=>{walkthroughSetStart();diagnosticRecord('tutor.restart',{index:s.index,moves:s.moves.length});renderWalkthrough({focusSelector:'#walkthroughNext',focusFallback:'#walkthroughClose',announceNavigation:'logical'})};
@@ -1615,14 +1884,96 @@ function renderWalkthrough(options={}){
   let pp=$('#walkthroughProofPrev'),pn=$('#walkthroughProofNext');if(pp)pp.onclick=()=>walkthroughNavigateProof(-1);if(pn)pn.onclick=()=>walkthroughNavigateProof(1);app.querySelectorAll('button').forEach(pressFeedback);walkthroughPersistResume();if(options.focusSelector)a11yRestoreFocus(options.focusSelector,options.focusFallback);if(options.announceNavigation)a11yAnnounce(walkthroughA11yAnnouncement(options.announceNavigation))
 }
 
-function prefetchTangoTutorCache(diff){let c=globalThis.QuadludTangoTutorPrecomputedCache;if(!c||typeof c.ensureDifficulty!=='function')return Promise.resolve(false);try{return Promise.resolve(c.ensureDifficulty(diff)).catch(()=>false)}catch(_){return Promise.resolve(false)}}
-async function ensureTangoTutorCache(diff){let c=globalThis.QuadludTangoTutorPrecomputedCache;if(!c||typeof c.ensureDifficulty!=='function')return true;setBusy(true);try{return await c.ensureDifficulty(diff)}catch(_){return false}finally{setBusy(false)}}
-async function openWalkthrough(){
-  if(!current||current.training)return false;if(current.game==='tango')await ensureTangoTutorCache(current.diff);let resume=walkthroughStoredResume(),root=walkthroughRootSnapshot(),work=walkthroughVisibleClone(current,root);if(!work)return false;
+function confirmTutorRestart(language){
+  const fr=language==='fr';
+  return new Promise(resolve=>{
+    confirmActionModal(fr?'Ancien repère du Tuteur':'Previous Tutor bookmark',
+      fr?'<p>Cette étape a changé. Repartir du début remplacera uniquement le repère du Tuteur. Votre partie restera inchangée.</p>':
+         '<p>This step has changed. Starting over will replace only the Tutor bookmark. Your game will stay unchanged.</p>',
+      fr?'Reprendre le Tuteur depuis le début':'Start the Tutor from the beginning',()=>resolve(true));
+    const dialog=$('#modal');
+    dialog.classList.add('tutor-restart');
+    dialog.querySelector('#modalConfirm').classList.replace('danger','primary');
+    // Cancel, Escape, backdrop and replacement all remove the dialog.
+    const observer=new MutationObserver(()=>{
+      if(!dialog.isConnected){observer.disconnect();resolve(false)}
+    });
+    observer.observe(document.body,{childList:true});
+  });
+}
+async function openWalkthrough(options){
+  const requested=current?.game==='tango';
+  if(!requested)globalThis.QuadludMobileCoachUi?.withdraw?.();
+  if(!current||current.training)return false;
+  const owner=current,history=owner.moveHistory,cursor=history?.cursor,key=historySnapshotKey(),language=lang();
+  if(!requested)globalThis.QuadludCoachSession?.dismissPreparation?.();
+  const active=requested;
+  if(active&&walkthroughSession)return false;
+
+  if(current!==owner||history!==owner.moveHistory||history?.cursor!==cursor||
+     key!==historySnapshotKey()||lang()!==language||walkthroughSession)return false;
+  const start=options?.coachStart;
+  if(!active&&start&&!start())return false;
+  let resume=start?null:walkthroughStoredResume(),root=start?walkthroughRootSnapshot(true):walkthroughRootSnapshot(),work=walkthroughVisibleClone(current,root);if(!work)return false;
+  if(active){
+    if(!['fr','en'].includes(lang())){showToast('Tutor · FR / EN');return false}
+    if(!start&&current.walkthroughResume&&!resume){showToast(privateRefusal());return false;}
+    let bind;
+    const attempt=owner.attemptId,grid=owner.generationStats?.poolEntryId;
+    const source=history?.nodes?.h0?.snapshot;
+    const snapshot=JSON.stringify(source);
+    try{
+      if(!globalThis.QuadludTangoPrecomputedPoolRuntime.ids(owner.diff).includes(owner.generationStats?.poolEntryId))throw new Error('Unavailable');
+      bind=await privateTutor.prepare(owner,work,resume);
+    }catch{showToast(privateRefusal());return false}
+    const valid=()=>current===owner&&owner.attemptId===attempt&&history===owner.moveHistory&&history?.cursor===cursor&&
+      owner.generationStats?.poolEntryId===grid&&source===history?.nodes?.h0?.snapshot&&JSON.stringify(source)===snapshot&&
+      (start||JSON.stringify(walkthroughStoredResume())===JSON.stringify(resume))&&
+      key===historySnapshotKey()&&lang()===language&&!walkthroughSession;
+    if(!valid()||start&&!start())return false;
+    function admit(restart){
+      let ok=false;
+      try{
+        walkthroughSession={schema:3,base:work,work,initial:walkthroughSnapshot(work),moves:[],pedagogyNavigationByMove:[],index:0,atStart:true,navigation:walkthroughNavigationApi().definePedagogyNavigation({logicalMoveIndex:0,proofStepIndex:0}),done:false,stalled:false,elapsed:timerSeconds(),wasPaused:paused,privatePlan:true};
+        bind(walkthroughSession);
+        if(start)walkthroughSession.independentStart=true;
+        if(!gamePedagogy(work.game).walkthrough.initialize(walkthroughSession))return false;
+        if(resume&&!restart){
+          const result=privateTutor.restore(walkthroughSession,resume,()=>walkthroughRestoreResume(resume));
+          if(result!==true)return result;
+        }
+        if(restart&&!walkthroughPersistResume(true))return false;
+        ok=true;return true;
+      }catch{return false}
+      finally{if(!ok)walkthroughSession=null}
+    }
+    const result=admit(false),restart=result==='legacy-projection';
+    if(restart){
+      const trigger=$('#walkthroughBtn'),original=owner.walkthroughResume;
+      const context=()=>JSON.stringify([owner.game,owner.diff,owner.n,owner.edges,[...owner.givens],owner.state,owner.notes,owner.tangoDerivedRelations,owner.coachUsage,owner.errorCoachUsage,owner.credits,history,owner.hintUsed,owner.walkthroughUsed,owner.completed,owner.training,owner.walkthroughResume]);
+      const before=context();
+      if(!trigger||$('#modal')||!await confirmTutorRestart(language))return false;
+      if(!valid()||$('#walkthroughBtn')!==trigger||$('#modal')||owner.walkthroughResume!==original||context()!==before)return false;
+      // Reuse the verified read-only plan with fresh work. bind checks root identity.
+      work=walkthroughVisibleClone(owner,walkthroughRootSnapshot());
+      if(!work||!admit(true)){
+        owner.walkthroughResume=original;showToast(privateRefusal());return false;
+      }
+    }else if(!result){showToast(privateRefusal());return false}
+    globalThis.QuadludMobileCoachUi?.withdraw?.();
+    globalThis.QuadludCoachSession?.dismissPreparation?.();
+    closeHintNotice();stopTimer(true);
+    if(!restart){current.walkthroughUsed=true;markHintUsed();updateScoreFlags();saveCurrent()}
+  }else{
+  closeHintNotice();
   let elapsed=timerSeconds(),wasPaused=paused;stopTimer(true);current.walkthroughUsed=true;markHintUsed();updateScoreFlags();saveCurrent();
   walkthroughSession={schema:3,base:work,work,initial:walkthroughSnapshot(work),moves:[],pedagogyNavigationByMove:[],index:0,atStart:true,navigation:walkthroughNavigationApi().definePedagogyNavigation({logicalMoveIndex:0,proofStepIndex:0}),done:false,stalled:false,elapsed,wasPaused};
+  // A demonstration opened from the initial board cannot save its
+  // navigation under a different, played board's resume anchor.
+  if(start&&historySnapshotKey(root)!==historySnapshotKey(walkthroughRootSnapshot()))walkthroughSession.independentStart=true;
   gamePedagogy(work.game).walkthrough.initialize(walkthroughSession);
   if(resume&&!walkthroughRestoreResume(resume)){current.walkthroughResume=null;walkthroughSetStart()}
+  }
   diagnosticRecord('tutor.open',{index:walkthroughSession.index,moves:walkthroughSession.moves.length,navigation:walkthroughSession.navigation});AudioEvents.emit('TUTOR_START');renderWalkthrough();return true
 }
 function closeWalkthrough(){
@@ -1631,8 +1982,16 @@ function closeWalkthrough(){
   diagnosticRecord('tutor.close',{index:s.index,moves:s.moves.length,navigation:s.navigation});if(postVictoryReviewActive(current))freezePostVictoryReviewTimer(current.postVictoryReview.officialSeconds);else startTimer(true,elapsed,wasPaused);updatePauseButton();saveCurrent();return true
 }
 
-function shell(name,subtitle,diff,content,rules){let challengeTag=current?.challenge?` · <span class="challenge-shell-tag">↗ <b>${current.challengeCode}</b></span>`:'';let trainingTag=current?.learning?` · <span class="training-shell-tag">${tr('lesson')} ${current.learningPhase}/4 : <b>${techniqueTitle(current.learningTechnique)}</b></span>`:current?.training?` · <span class="training-shell-tag">${tr('trainingTarget')} : <b>${techniqueTitle(current.trainingTechnique)}</b></span>`:'';app.innerHTML=`<section class="panel"><div class="game-head"><div><h1>${name}</h1><p>${subtitle}${trainingTag}${challengeTag}${current?` · <span class="live-aids">${aidBadges(current,true)}</span>`:''}</p></div><select class="difficulty" id="difficulty" aria-label="${tr('difficulty')}">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${k===diff?'selected':''}>${v}</option>`).join('')}</select></div><div class="toolbar" role="group" aria-label="${tr('actions')}"><button class="btn primary" id="newBtn">${tr('newGame')}</button><button class="btn" id="resetBtn">${tr('reset')}</button><button class="btn history-action" id="undoBtn" title="${tr('undo')}" aria-label="${tr('undo')}">↶ ${tr('undo')}</button><button class="btn history-action" id="redoBtn" title="${tr('redo')}" aria-label="${tr('redo')}">↷ ${tr('redo')}</button>${UI_FEATURES.pause?`<button class="btn" id="pauseBtn">${tr('pause')}</button>`:''}${(UI_FEATURES.verifyAction||current?.training||current?.learning)?`<button class="btn" id="checkBtn">${tr('check')}</button>`:''}<button class="btn" id="hintBtn">${tr('logicCoach')}</button>${UI_FEATURES.exploration?`<button class="btn" id="exploreBtn">◇ ${tr('exploration')}</button>`:''}<button class="btn secondary-action" id="shareChallengeBtn" style="${current?.challenge?'':'display:none'}">↗ ${tr('shareChallenge')}</button><button class="btn tutor-action" id="walkthroughBtn">▹ ${tr('walkthrough')}</button><button class="btn secondary-action" id="solutionBtn">${tr('solution')}</button><button class="btn secondary-action" id="rulesBtn">${tr('rules')}</button><button class="btn secondary-action" id="techniquesBtn">${tr('techniques')}</button></div><div id="status" class="status" aria-live="polite"></div><div id="errorCoach" class="error-coach" hidden aria-live="polite"></div><div id="reasoningAudit" class="reasoning-audit" hidden aria-live="polite"></div>${UI_FEATURES.exploration?`<div id="explorationPanel" class="exploration-panel" hidden aria-live="polite"></div>`:''}<div id="learningGuide" class="learning-guide" hidden aria-live="polite"></div>${content}${UI_FEATURES.inlineRules?`<div class="rules">${rules}</div>`:''}</section>`;
-let coachDiag=$('#hintBtn');if(coachDiag)coachDiag.addEventListener('click',()=>current?.game&&diagnosticRecord('coach.request',{game:current.game}),{capture:true});$('#difficulty').onchange=e=>launch(current.game,e.target.value);$('#newBtn').onclick=()=>current?.challengeCode?launchChallenge(current.challengeCode):launch(current.game,current.diff);if(current?.challenge){$('#difficulty').disabled=true}$('#resetBtn').onclick=resetCurrent;$('#undoBtn').onclick=()=>undoMoves(1);$('#redoBtn').onclick=()=>redoMoves(1);let pauseBtn=$('#pauseBtn');if(pauseBtn)pauseBtn.onclick=togglePause;let exploreBtn=$('#exploreBtn');if(exploreBtn)exploreBtn.onclick=()=>explorationState()?.active?refreshExplorationPanel():startExploration();let scb=$('#shareChallengeBtn');if(scb&&current?.challenge)scb.onclick=()=>shareChallenge(challengeParse(current.challengeCode));let wb=$('#walkthroughBtn');if(wb)wb.onclick=openWalkthrough;$('#rulesBtn').onclick=()=>modal(`${tr('rules')} — ${name}`,rules);$('#techniquesBtn').onclick=()=>modal(`${tr('techniques')} — ${name}`,techniqueLibraryHtml(current.game));app.querySelectorAll('button').forEach(pressFeedback);updatePauseButton();updateHistoryButtons();refreshErrorCoach();refreshReasoningAudit();refreshExplorationPanel();if(current?.training)decorateTrainingShell()}
+function shell(name,subtitle,diff,content,rules){globalThis.QuadludMobileCoachUi?.withdraw?.();let challengeTag=current?.challenge?` · <span class="challenge-shell-tag">↗ <b>${current.challengeCode}</b></span>`:'';let trainingTag=current?.learning?` · <span class="training-shell-tag">${tr('lesson')} ${current.learningPhase}/4 : <b>${techniqueTitle(current.learningTechnique)}</b></span>`:current?.training?` · <span class="training-shell-tag">${tr('trainingTarget')} : <b>${techniqueTitle(current.trainingTechnique)}</b></span>`:'';app.innerHTML=`<section class="panel"><div class="game-head"><div><h1>${name}</h1><p>${subtitle}${trainingTag}${challengeTag}${current?` · <span class="live-aids">${aidBadges(current,true)}</span>`:''}</p></div><select class="difficulty" id="difficulty" aria-label="${tr('difficulty')}">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${k===diff?'selected':''}>${v}</option>`).join('')}</select></div><div class="toolbar" role="group" aria-label="${tr('actions')}"><button class="btn primary" id="newBtn">${tr('newGame')}</button><button class="btn" id="resetBtn">${tr('reset')}</button><button class="btn history-action" id="undoBtn" title="${tr('undo')}" aria-label="${tr('undo')}">↶ ${tr('undo')}</button><button class="btn history-action" id="redoBtn" title="${tr('redo')}" aria-label="${tr('redo')}">↷ ${tr('redo')}</button>${UI_FEATURES.pause?`<button class="btn" id="pauseBtn">${tr('pause')}</button>`:''}${(UI_FEATURES.verifyAction||current?.training||current?.learning)?`<button class="btn" id="checkBtn">${tr('check')}</button>`:''}<button class="btn" id="hintBtn">${tr('logicCoach')}</button>${UI_FEATURES.exploration?`<button class="btn" id="exploreBtn">◇ ${tr('exploration')}</button>`:''}<button class="btn secondary-action" id="shareChallengeBtn" style="${current?.challenge?'':'display:none'}">↗ ${tr('shareChallenge')}</button><button class="btn tutor-action" id="walkthroughBtn">▹ ${tr('walkthrough')}</button><button class="btn secondary-action" id="solutionBtn">${tr('solution')}</button><button class="btn secondary-action" id="rulesBtn">${tr('rules')}</button><button class="btn secondary-action" id="techniquesBtn">${tr('techniques')}</button></div><div id="status" class="status" aria-live="polite"></div><div id="errorCoach" class="error-coach" hidden aria-live="polite"></div><div id="reasoningAudit" class="reasoning-audit" hidden aria-live="polite"></div>${UI_FEATURES.exploration?`<div id="explorationPanel" class="exploration-panel" hidden aria-live="polite"></div>`:''}<div id="learningGuide" class="learning-guide" hidden aria-live="polite"></div>${content}${UI_FEATURES.inlineRules?`<div class="rules">${rules}</div>`:''}</section>`;
+let coachDiag=$('#hintBtn');if(coachDiag)coachDiag.addEventListener('click',()=>current?.game&&diagnosticRecord('coach.request',{game:current.game}),{capture:true});$('#difficulty').onchange=e=>{
+  const diff=e.target.value;
+  if(!canLeaveGame()){e.target.value=current.diff;return}
+  launch(current.game,diff)
+};
+$('#newBtn').onclick=()=>{
+  if(!canLeaveGame())return;
+  return current?.challengeCode?launchChallenge(current.challengeCode):launch(current.game,current.diff)
+};if(current?.challenge){$('#difficulty').disabled=true}$('#resetBtn').onclick=resetCurrent;$('#undoBtn').onclick=()=>undoMoves(1);$('#redoBtn').onclick=()=>redoMoves(1);let pauseBtn=$('#pauseBtn');if(pauseBtn)pauseBtn.onclick=togglePause;let exploreBtn=$('#exploreBtn');if(exploreBtn)exploreBtn.onclick=()=>explorationState()?.active?refreshExplorationPanel():startExploration();let scb=$('#shareChallengeBtn');if(scb&&current?.challenge)scb.onclick=()=>shareChallenge(challengeParse(current.challengeCode));let wb=$('#walkthroughBtn');if(wb)wb.onclick=openWalkthrough;$('#rulesBtn').onclick=()=>modal(`${tr('rules')} — ${name}`,rules);$('#techniquesBtn').onclick=()=>modal(`${tr('techniques')} — ${name}`,techniqueLibraryHtml(current.game));app.querySelectorAll('button').forEach(pressFeedback);updatePauseButton();updateHistoryButtons();refreshErrorCoach();refreshReasoningAudit();refreshExplorationPanel();if(current?.training)decorateTrainingShell()}
 
 function resetCurrent(){
   if(!current)return;
@@ -1649,7 +2008,7 @@ function resetCurrent(){
 }
 
 // ===== v2.7.0 — background precomputation =====
-const WebPrecompute=QuadludWebPrecompute.create({gameIds:GAME_IDS,gameRegistry:GameRegistry,webPlatform:WebPlatform,localDay,generationSessionSet,rememberGeneratedCandidateThisSession,generatedCandidateCertified:runtimeCandidateCertified,generatedCandidateIdentity,workerUrl:`./precompute-worker.js?v=${VERSION}`,schedule:(fn,ms)=>setTimeout(fn,ms)});
+const WebPrecompute=QuadludWebPrecompute.create({gameIds:GAME_IDS.filter(id=>id!=="tango"),gameRegistry:GameRegistry,webPlatform:WebPlatform,localDay,generationSessionSet,rememberGeneratedCandidateThisSession,generatedCandidateCertified:runtimeCandidateCertified,generatedCandidateIdentity,workerUrl:`./precompute-worker.js?v=3.2.1-446-v2`,schedule:(fn,ms)=>setTimeout(fn,ms)});
 const PRECOMPUTE_TARGET=WebPrecompute.target,PRECOMPUTE_COMBOS=WebPrecompute.combos;
 function precomputeKey(game,diff){return WebPrecompute.key(game,diff)}
 function precomputeBucket(game,diff){return WebPrecompute.bucket(game,diff)}
@@ -1664,8 +2023,70 @@ function startBackgroundPrecompute(game=current?.game,diff=current?.diff){return
 function takePrecomputed(game,diff,day=localDay()){return WebPrecompute.take(game,diff,day)}
 function precomputeStatus(){return WebPrecompute.status()}
 
-function launch(game,diff){if(!GameRegistry.hasGame(game))throw new Error(`Unknown QUADLUD game: ${game}`);let previousGame=current?.game||null,previousDifficulty=current?.diff||null;closePreviousAttempt();clearSaved();stopTimer();paused=false;setBusy(true);current={game,diff};if(game==='tango')prefetchTangoTutorCache(diff);requestAnimationFrame(()=>{try{let candidate=normalLaunchCandidate(game,diff);installGeneratedSession(game,diff,candidate,{context:'normal'});historyInit(true);diagnosticStart('normal',{previousGame,previousDifficulty});updateHistoryButtons();statsStart(current);startTimer(true,0,false);saveCurrent();haptic(8)}finally{setBusy(false);startBackgroundPrecompute(game,diff)}})}
-function resumeSaved(){let s=getSaved();if(!s)return home();stopTimer();let c=DataSerialization.deserializeCurrentState(s.current);current=c;historyInit(false);renderGameUi(c);if(postVictoryReviewActive(c))freezePostVictoryReviewTimer(c.postVictoryReview.officialSeconds);else startTimer(true,s.elapsed||0,false);diagnosticStart('resume',{resumed:true});updatePauseButton();refreshExplorationPanel();showToast(tr('restored'));if(!c.training)startBackgroundPrecompute(c.game,c.diff)}
+let launchingNormal=false;
+function launch(game,diff,id=null){
+  if(!GameRegistry.hasGame(game))throw new Error('Unknown QUADLUD game: '+game);
+  if(launchingNormal)return;
+  const active=current,previousGame=active?.game||null,previousDifficulty=active?.diff||null;
+  const cursor=active?.moveHistory?.cursor;
+  launchingNormal=true;setBusy(true);
+
+  requestAnimationFrame(()=>{
+    let committed=false;
+    try{
+      if(current!==active||current?.moveHistory?.cursor!==cursor)return;
+      const candidate=normalLaunchCandidate(game,diff,localDay(),id);
+      const next=createRegisteredGeneratedSession(game,diff,candidate,{context:'normal'});
+      SessionHistory.ensureHistory(next,true);
+      const old=active?.attemptId&&!active.completed?null:getSaved();
+      const previous=old?old.current:active;
+      // statsStart allocates the attempt id. Its hooks operate on a detached statistics snapshot.
+      const staged=safeStats();
+      const hooks={safeStats:()=>staged,writeStats:()=>{}};
+      ProgressionStats.statsStart(next,hooks);
+      const c=DataSerialization.serializeCurrentState(next);
+      const payload=DataSerialization.createSaveEnvelope({schema:SAVE_SCHEMA,baseline:PERSISTENCE_BASELINE,
+        version:VERSION,contract:persistenceContract(),puzzleFingerprint:persistenceFingerprint(c),
+        current:c,elapsed:0,paused:false,savedAt:WebPlatform.clock.nowMs()});
+      let saved=false;
+      try{saved=persistencePayloadValid(payload)&&PersistentData.save.write(payload)===true}catch(_){}
+      if(!saved){showToast(tr('replacementFailed'));return}
+      committed=true;
+      if(previous?.attemptId&&!previous.completed&&!previous.statsClosed)
+        ProgressionStats.statsFinish(previous,old?old.elapsed:timerSeconds(),'abandoned',hooks);
+      writeStats(staged);
+      globalThis.QuadludMobileCoachUi?.withdraw?.();stopTimer();paused=false;
+      installGeneratedSession(game,diff,candidate,{context:'normal',prepared:next});
+      historyInit(true,true);diagnosticStart('normal',{previousGame,previousDifficulty});
+      updateHistoryButtons();startTimer(true,0,false);haptic(8)
+    }catch(e){if(committed||game!=="tango")throw e;showToast(privateRefusal())}finally{
+      if(!committed&&current===active&&active&&$('#difficulty'))$('#difficulty').value=active.diff;
+      launchingNormal=false;setBusy(false);
+      if(committed)startBackgroundPrecompute(game,diff)
+    }
+  })
+}
+function matches446Save(c){
+ const pool=globalThis.QuadludTangoPrecomputedPoolRuntime;
+ if(!pool.matches(c)||c.daily&&c.challenge)return false;
+ try{
+  if(c.daily)return c.dailyGenerator===2&&dailyBuildCandidate(c.dailyDay,'tango').generationStats.poolEntryId===c.generationStats.poolEntryId;
+  if(c.challenge){
+   const ch=challengeParse(c.challengeCode);
+   return ch?.game==='tango'&&ch.diff===c.diff&&ch.generator===c.challengeGenerator&&
+     challengeBuildCandidate(ch).generationStats.poolEntryId===c.generationStats.poolEntryId
+  }
+  return true
+ }catch{return false}
+}
+function resumeSaved(){let s=getSaved();if(!s)return home();let c=DataSerialization.deserializeCurrentState(s.current);
+if(c.game==='tango'&&!c.training&&!matches446Save(c)){
+ showToast(privateRefusal());return
+}
+stopTimer();current=c;if(c.game==='tango'&&c.hintFlow?.kind==='tango-human-progressive-proof')c.hintFlow=null;globalThis.QuadludCoachSession?.transition('resumeSaved');historyInit(false);
+  if(c.game==='tango')globalThis.QuadludCoachSession?.rememberRoot?.(c,c.moveHistory);
+  globalThis.QuadludGameSessionAdapters?.[c.game]?.restoreGuidedEvidence?.(c);
+  renderGameUi(c);if(postVictoryReviewActive(c))freezePostVictoryReviewTimer(c.postVictoryReview.officialSeconds);else startTimer(true,s.elapsed||0,false);diagnosticStart('resume',{resumed:true});updatePauseButton();refreshExplorationPanel();showToast(tr('restored'));if(!c.training)startBackgroundPrecompute(c.game,c.diff)}
 
 
 
@@ -1784,12 +2205,25 @@ function coachUsage(stage,technique=null){
     if(k)masteryRecord(technique,{where:'where3',why:'why3',reveal:'reveal3'}[k]||k)
   }
 }
+// The presentation has already credited each displayed stage. Consent
+// records the placement once, without advancing the source hint flow.
+function commitShownHint(kind,target,message,apply){
+  const plan=current.hintFlow.plan,before=historySnapshotKey();
+  markHintUsed();updateScoreFlags();apply();
+  historyRecord({type:'COACH_APPLY',reasoning:message.reasoning||null,coachStage:3,coachFlowVersion:2,adaptivePlan:plan},before);
+  current.hintFlow=null;
+  showHintNotice('<span class="coach-progress">3/3</span>'+coachStageBlock(3,kind,target,message)+adaptiveCoachNote(plan));
+  haptic(12);saveCurrent()
+}
 function hintStage(kind,target,message,apply){
   if(!DETAILED_HINT_LANGS.has(lang())&&message.rank!=null&&gamePedagogy(kind).coach.genericHintFallbackAllowed(message)){let g=genericLocalizedHint(kind,target,message.rank,message.value);message={...message,...g}}
-  if(message.reasoning)current.lastReasoning=message.reasoning;
   let technique=message?.reasoning?.technique||null,isNew=!current.hintFlow||current.hintFlow.kind!==kind||current.hintFlow.key!==target.join(',')||current.hintFlow.plan?.flowVersion!==2;
+  const prepared=kind==='sudoku'&&isNew?adaptiveCoachPlan(technique):null;
+  // Last admission point, after presenter, localization and adaptive planning.
+  if(kind==='sudoku'&&globalThis.QuadludCoachExit?.stopLate())return;
+  if(message.reasoning)current.lastReasoning=message.reasoning;
   if(isNew){
-    let plan=adaptiveCoachPlan(technique);
+    const plan=prepared||adaptiveCoachPlan(technique);
     current.hintFlow={kind,key:target.join(','),stage:0,plan};
   }
   let h=current.hintFlow,previous=h.stage||0,next=isNew?Math.max(1,Math.min(2,h.plan?.entryStage||1)):Math.min(3,previous+1);
@@ -1831,7 +2265,13 @@ function maybeAutoFinish(){
 function celebrateBoard(game=current?.game){let board=document.querySelector('.board');return VictoryPresentation.celebrate({gameId:game,board,victoryClass:gameVictoryClass(game)})}
 // 27.3 — registry-driven Web UI lifecycle. Game-specific renderer factories are resolved lazily through GameRegistry.
 let webGameUiAdapterCollection=null;
-function pedagogicalHintForGame(game){return gamePedagogy(game).coach.runHint()}
+function pedagogicalHintForGame(game){
+  try{return gamePedagogy(game).coach.runHint()}
+  catch(error){
+    if(!globalThis.QuadludCoachExit?.failure())throw error;
+    console.error('Coach unavailable',error)
+  }
+}
 function semanticAudioForLogicalMove(move,applied){
   let effects=Array.isArray(move?.effects)?move.effects:[],erase=effects.length>0&&effects.every(effect=>effect?.type==='SET_CELL'&&Number(effect.state)===-1);
   return AudioEvents.action({applied:!!applied?.recorded?.changed,action:{type:erase?'ERASE':'MOVE',important:move?.evidence?.important===true}})
@@ -1842,7 +2282,7 @@ function webGameUiDependencies(game){
     difficultyLabel:diff=>DIFF[diff],tr,gameRules,getCurrent:()=>current,getWalkthroughSession:()=>walkthroughSession,
     isPaused:()=>paused,getPrefs:prefs,savePrefs,touchSave,historySnapshotKey,historyRecord,saveCurrent,closeHintNotice,clearHintFocus,
     markBacktrack,haptic,maybeAutoFinish,a11ySetupGrid,a11yAnnounce,a11yCoord,a11ySetCell,keyCell,
-    applyLogicalMove:move=>{const applied=LogicalTransactions.apply(current,move);diagnosticRecordedHistory(applied.recorded);semanticAudioForLogicalMove(move,applied);updateHistoryButtons();saveCurrent();return applied},
+    applyLogicalMove:move=>{const applied=LogicalTransactions.apply(current,move);if(applied.recorded?.changed){closeHintNotice();current.hintFlow=null}diagnosticRecordedHistory(applied.recorded);semanticAudioForLogicalMove(move,applied);updateHistoryButtons();saveCurrent();return applied},
     applyIllegalClasses,applyConfiguredIllegalClasses,applyUnjustifiedHighlights,updateScoreFlags,coarsePointer,checkVictory:checkRegisteredVictory,
     hint:()=>pedagogicalHintForGame(game),finish,showToast,requestFrame:cb=>requestAnimationFrame(cb),cancelFrame:id=>cancelAnimationFrame(id),
     setTimer:(cb,ms)=>setTimeout(cb,ms),recordDiagnostic:(type,payload)=>diagnosticRecord(type,payload),getResizeObserver:()=>typeof ResizeObserver==='function'?ResizeObserver:null
@@ -1897,7 +2337,7 @@ function finish(t,outcome='solved'){
   let snapshot=current?{...current}:null;clearSaved();renderTimer(true);status(`${t} — ${fmt(elapsedBase)}`,true);updatePauseButton();
   if(outcome==='solved'&&snapshot){AudioEvents.emit('VICTORY');victoryAnimationFrame=requestAnimationFrame(()=>{victoryAnimationFrame=null;celebrateBoard(snapshot.game);victoryOverlayTimer=setTimeout(()=>{victoryOverlayTimer=null;victoryOverlay(snapshot,total)},2100)})}
 }
-WebPlatform.lifecycle.onVisibilityChange(()=>{diagnosticRecord('lifecycle.visibility',{hidden:WebPlatform.lifecycle.isHidden()});if(WebPlatform.lifecycle.isHidden()&&current&&!current.completed)saveCurrent()});WebPlatform.lifecycle.onPageHide(()=>{if(current&&!current.completed)saveCurrent()});Diagnostic.attachGlobalErrors(window,()=>({reasoningView:diagnosticView(current)}));window.addEventListener('resize',()=>diagnosticRecord('viewport.resize',{viewport:{width:Math.max(0,Number(innerWidth)||0),height:Math.max(0,Number(innerHeight)||0)},dpr:Math.max(0,Number(devicePixelRatio)||1)}));window.addEventListener('orientationchange',()=>diagnosticRecord('viewport.orientation',{orientation:diagnosticOrientation()}));if(WebPlatform.serviceWorker.supported())WebPlatform.lifecycle.onLoad(()=>WebPlatform.serviceWorker.register('./sw.js').catch(()=>{}));
+WebPlatform.lifecycle.onVisibilityChange(()=>{diagnosticRecord('lifecycle.visibility',{hidden:WebPlatform.lifecycle.isHidden()});if(WebPlatform.lifecycle.isHidden()&&current&&!current.completed)saveCurrent()});WebPlatform.lifecycle.onPageHide(()=>{if(current&&!current.completed)saveCurrent()});Diagnostic.attachGlobalErrors(window,()=>({reasoningView:diagnosticView(current)}));window.addEventListener('resize',()=>diagnosticRecord('viewport.resize',{viewport:{width:Math.max(0,Number(innerWidth)||0),height:Math.max(0,Number(innerHeight)||0)},dpr:Math.max(0,Number(devicePixelRatio)||1)}));window.addEventListener('orientationchange',()=>diagnosticRecord('viewport.orientation',{orientation:diagnosticOrientation()}));if(WebPlatform.serviceWorker.supported())WebPlatform.lifecycle.onLoad(()=>WebPlatform.serviceWorker.register('./sw.js?v=3.2.1-446-rel8').catch(()=>{}));
 discardLegacyPersistence();AudioEvents.sync();applyPrefs();document.addEventListener('pointerdown',()=>AudioEvents.unlock(),{once:true,capture:true});document.addEventListener('keydown',()=>AudioEvents.unlock(),{once:true,capture:true});try{window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(prefs().theme==='auto')applyPrefs()})}catch(_){}initialView();
 
 
@@ -1919,7 +2359,13 @@ function generationSessionSet(game,day=localDay()){
 function rememberGeneratedCandidateThisSession(game,candidate,day=localDay()){
   let identity=generatedCandidateIdentity(game,candidate);if(identity!=null)generationSessionSet(game,day).add(identity);return identity
 }
-function normalLaunchCandidate(game,diff,day=localDay()){
+function normalLaunchCandidate(game,diff,day=localDay(),id=null){
+  if(game==='tango'){
+    const pool=globalThis.QuadludTangoPrecomputedPoolRuntime;
+    const g=id===null?pool.takePuzzle(diff):pool.choose(diff,id);
+    if(!g)throw new Error('Grid unavailable');
+    return g
+  }
   let candidate=takePrecomputed(game,diff,day);if(candidate)return candidate;
   if(!GameRegistry.hasCapability(game,'generationIdentity'))return generateRegisteredCandidate(game,diff);
   let seen=generationSessionSet(game,day);
@@ -1928,4 +2374,224 @@ function normalLaunchCandidate(game,diff,day=localDay()){
     if(seen.has(identity))continue;rememberGeneratedCandidateThisSession(game,next,day);return next
   }
   throw new Error(lang()==='fr'?'Aucune nouvelle grille Couronnes conforme au profil logique n’a pu être générée.':'No fresh Crowns grid matching the logical profile could be generated.')
+}
+
+// Relation circles straddle two cells. Reserve their actual bounds on
+// either side of the border without moving an edge or shrinking a label.
+function fitTutorLabels(board){
+ if(!board?.dataset.trialPaint)return;
+ const all=s=>[...board.querySelectorAll(s)];
+ const labels=all('.proof-link,.trial-counter,.proof-sequence,.trial-mark,.walkthrough-chain-badge');
+ if(!labels.length)return;
+ const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ function layout(){
+  if(!board.isConnected)return;
+  for(const el of labels)el.style.removeProperty('translate');
+  const edges=all('.relation,.deduced-link').map(e=>e.getBoundingClientRect());
+  const offsets=[];
+  for(const cell of new Set(labels.map(el=>el.parentElement))){
+   const c=cell.getBoundingClientRect(),items=labels.filter(el=>el.parentElement===cell);
+   const rects=items.map(el=>el.getBoundingClientRect());
+   const blocked=edges.filter(r=>overlaps(c,r));
+   if(!blocked.some(r=>rects.some(t=>overlaps(r,t))))continue;
+   const x=c.left+c.width/2,y=c.top+c.height/2;
+   const symbol=cell.querySelector('.tango-symbol,.trial-piece');
+   if(symbol)blocked.push({left:x-5,right:x+5,top:y-5,bottom:y+5});
+   // At most a few corner badges per cell. Prefer the original corner,
+   // then the closest free position. Resolve competing corners together.
+   function place(i,gap=1){
+    if(i===items.length)return true;
+    const a=rects[i],choices=[];
+    const xs=[a.left,c.left+1,c.right-a.width-1],ys=[a.top,c.top+1,c.bottom-a.height-1];
+    for(const r of blocked){
+     xs.push(r.right+gap,r.left-a.width-gap);ys.push(r.bottom+gap,r.top-a.height-gap);
+    }
+    for(const left of xs)for(const top of ys){
+     const right=left+a.width,bottom=top+a.height;
+     if(left<c.left||right>c.right||top<c.top||bottom>c.bottom)continue;
+     if(blocked.some(r=>overlaps(r,{left,top,right,bottom})))continue;
+     const dx=left-a.left,dy=top-a.top;
+     choices.push({left,top,right,bottom,dx,dy,cost:dx*dx+dy*dy});
+    }
+    for(const r of choices.sort((a,b)=>a.cost-b.cost)){
+     blocked.push(r);
+     if(place(i+1,gap)){offsets.push([items[i],r]);return true}
+     blocked.pop();
+    }
+    return false;
+   }
+   // A trial digit between three circles may only fit beside the centre.
+   // Reserve the centre point even in that case. Never resize the glyphs.
+   if(!place(0)){
+    if(symbol)blocked.pop();
+    if(symbol)blocked.push({left:x,right:x,top:y,bottom:y});
+    place(0,0.25);
+   }
+  }
+  for(const [el,r] of offsets)el.style.translate=r.dx+'px '+r.dy+'px';
+ }
+ layout();
+ new ResizeObserver(layout).observe(board);
+}
+
+function paintTrial(){
+ const s=walkthroughSession,board=document.querySelector('.walkthrough-board');
+ if(!s?.privatePlan||s.atStart||!s.index||!board||board.dataset.trialPaint)return;
+ const f=s.moves[s.index-1],active=f.scopeState==='active',cells=[...board.children];
+ if(cells.length!==36)return;
+ board.dataset.trialPaint='1';
+ const at=([r,c])=>6*r+c;
+ const mark=(i,role)=>{
+  if(!cells[i])return;
+  cells[i].classList.add('walkthrough-causal-'+role);
+  if(role==='focus')cells[i].dataset.focus='1';
+  if(role==='contradiction')cells[i].dataset.conflict='1';
+ };
+ function facts(list,role){
+  for(const item of list||[])for(const c of [item.cell,item.a,item.b])if(c)mark(at(c),role);
+ }
+ const en=lang()==='en';
+ function ghost(i,v,kind,label){
+  const c=cells[i];
+  if(!c||c.dataset.trial||![0,1].includes(v))return;
+  if(f.snapshot.state[Math.floor(i/6)][i%6]!==-1){
+   if(kind!=='assume'||!f.proofMove||at(f.proofMove)!==i||f.snapshot.state[Math.floor(i/6)][i%6]!==1-v)return;
+   const badge=document.createElement('span');
+   badge.className='trial-counter';
+   badge.setAttribute('aria-hidden','true');
+   badge.textContent='H'+(v?'☀':'☾');
+   c.dataset.trial='assume';
+   c.append(badge);
+   c.setAttribute('aria-label',c.getAttribute('aria-label')+(en?' · temporary assumption ':' · hypothèse temporaire ')+(v?(en?'sun':'soleil'):(en?'moon':'lune')));
+   return;
+  }
+  c.dataset.trial=kind;
+  const symbol=document.createElement('span'),tag=document.createElement('span');
+  symbol.className='trial-piece';symbol.textContent=v?'☀':'☾';
+  tag.className='trial-mark';tag.textContent=label;
+  c.append(symbol,tag);
+  c.setAttribute('aria-label',(c.getAttribute('aria-label')||c.dataset.coordinate)+' · '+label+' '+(v?(en?'sun':'soleil'):(en?'moon':'lune')));
+ }
+ // Explanatory annotations live on this rendered board only. No play edges.
+  if(f.proofMove){
+   const move=cells[at(f.proofMove)];
+   move.dataset.proofMove='1';
+   const badge=document.createElement('span');
+   badge.className='walkthrough-chain-badge';badge.setAttribute('aria-hidden','true');
+   badge.textContent='⋯';move.append(badge);
+   move.setAttribute('aria-label',move.getAttribute('aria-label')+(en?' · move being explained':' · coup expliqué'));
+  }
+ if(f.pedagogyStageKind==='close')return;
+ // Background links share the existing chip style but never own the focus
+ // outline. A new proof on this cell always takes precedence.
+ function context(){
+  if(!f.contextLinks?.length)return;
+  const name=([r,c])=>String.fromCharCode(65+r)+(c+1);
+  const links=[...f.contextLinks].sort((a,b)=>Number(b.usedHere)-Number(a.usedHere)||b.from-a.from);
+  const spare=[],placed=new Map();
+  // Give each remembered relation a free end before mirroring any.
+  // Keep a dense graph legible by grouping overflow under the explanation.
+  function place(link){
+   const {a,b,parity,conditional}=link;
+   for(const [here,other] of [[a,b],[b,a]]){
+    const c=cells[at(here)];
+    if(placed.size>=6||placed.has(c)||c.querySelector('.proof-link')||(active&&at(here)===at(f.proofMove)))continue;
+    placed.set(c,{label:(parity?'≠':'=')+name(other),conditional});
+    return true;
+   }
+   return false;
+  }
+  for(const link of links)if(!place(link))spare.push(link);
+  if(links.length<=3)for(const link of links)place(link);
+  for(const [c,{label,conditional}] of placed){
+   const kind=conditional?(en?'under the assumption':'sous hypothèse'):(en?'established':'établi');
+   c.setAttribute('aria-label',(c.getAttribute('aria-label')||c.dataset.coordinate)+' · '+kind+' '+label);
+   const chip=document.createElement('span');
+   chip.className='proof-link';chip.dataset.contextLink=conditional?'trial':'public';
+   chip.setAttribute('aria-hidden','true');chip.textContent=label;c.append(chip);
+  }
+  for(const conditional of [false,true]){
+   const group=spare.filter(l=>l.conditional===conditional);
+   if(!group.length)continue;
+   const note=document.createElement('div');
+   note.className='proof-memory';note.dataset.scope=conditional?'trial':'public';
+   note.textContent=(conditional?(en?'Under this assumption':'Sous cette hypothèse'):(en?'Established':'Déjà établi'))+' · ';
+   for(const {a,b,parity} of group){
+    const item=document.createElement('span');
+    item.textContent=name(a)+(parity?' ≠ ':' = ')+name(b);note.append(item);
+   }
+   app.querySelector('.walkthrough-explanation').append(note);
+  }
+ }
+ if(!f.relationProof)context();
+ if(f.relationProof){
+  const r=f.relationProof;
+  facts(r.inputs,'context');
+  if(r.rule==='composition'){
+   [r.inputs[0].a,...r.inputs.map(h=>h.b)].forEach((coord,j)=>{
+    const c=cells[at(coord)],seq=document.createElement('span');
+    seq.className='proof-sequence';seq.textContent=String(j+1);
+    seq.setAttribute('aria-hidden','true');c.append(seq);
+    c.setAttribute('aria-label',c.getAttribute('aria-label')+(en?' · path position ':' · position dans la chaîne ')+(j+1));
+   });
+  }
+  for(const {a,b,parity} of r.outputs||[r.output]){
+   for(const [here,other] of [[a,b],[b,a]]){
+    const c=cells[at(here)];
+    c.dataset.linkEnd='1';
+    const label=(parity?'≠':'=')+String.fromCharCode(65+other[0])+(other[1]+1);
+    c.setAttribute('aria-label',c.getAttribute('aria-label')+' · '+label);
+    if(!c.querySelector('.proof-link')){
+     const chip=document.createElement('span');
+     chip.className='proof-link';chip.textContent=label;chip.setAttribute('aria-hidden','true');c.append(chip);
+    }
+   }
+  }
+  context();
+  if(!active)return;
+  board.dataset.proofScope=r.binding.conditional?'conditional':'printed';
+ }
+ for(const c of f.area||[])mark(at(c),'context');
+ if(f.action){
+  facts(f.grounds,'context');
+  mark(at(f.action.cell),'conclusion');
+  return;
+ }
+ if(!active)return;
+ facts(f.cause?.premises,'context');
+ facts(f.cause?.conclusions,'focus');
+ if(f.filtered!=null)mark(f.filtered,'focus');
+ for(let j=s.index-1;j>=0;j--){
+  const r=s.moves[j];
+  if(r.certificate!==f.certificate||r.scopeState!=='active')break;
+  if(r.hypothesis){
+   const h=r.hypothesis;
+   mark(at(h.cell),'hypothesis');ghost(at(h.cell),h.value,'assume','H');break;
+  }
+  for(const a of r.cause?.conclusions||[])if(a.type==='VALUE'){
+   mark(at(a.cell),'hypothetical-move');ghost(at(a.cell),a.value,'effect','?');
+  }
+ }
+ if(f.trialWord)f.area.forEach((c,j)=>ghost(at(c),Number(f.trialWord[j]),'word',f.trialWord[j]));
+ function indicate(a,b,xor,printed){
+  const i=Math.min(a,b),j=Math.max(a,b);
+  const dir=j-i===6?'d':j-i===1&&Math.floor(i/6)===Math.floor(j/6)?'r':null;
+  if(!dir)return;
+  const host=cells[i],original=host.querySelector('.relation.'+dir);
+  if(original){original.classList.add('printed-focus');return}
+  if(printed)return;
+  const badge=document.createElement('span');
+  host.style.position='relative';
+  badge.className='deduced-link '+dir;
+  badge.textContent=xor?'×':'=';
+  badge.setAttribute('aria-hidden','true');
+  host.append(badge);
+ }
+ if(f.linkTrial){
+  const {a,b,xor,left,right,fixed,printed}=f.linkTrial;
+  ghost(a,left,'word',String(left));ghost(b,right,'word',String(right));
+  for(const [from,to,p] of printed)indicate(from,to,p,true);
+  indicate(a,b,xor,fixed);
+ }
+ for(const i of f.conflict||[])mark(i,'contradiction');
 }

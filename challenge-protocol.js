@@ -35,6 +35,7 @@
 
     function expectedGenerator(game,diff){
       if(!gameToCode[game]||!DIFF_TO_CODE[diff])return null;
+      if(game==='tango')return 2;
       if(!registry.hasCapability(game,'challengeGeneratorVersion'))return GENERATOR;
       const version=Number(registry.requireCapability(game,'challengeGeneratorVersion')(diff));
       return Number.isInteger(version)&&version>=1&&version<=9?version:null
@@ -71,7 +72,7 @@
     function buildCandidate(ch){
       if(!ch||ch.schema!==SCHEMA||ch.generator!==expectedGenerator(ch.game,ch.diff)||!gameToCode[ch.game]||!DIFF_TO_CODE[ch.diff])return null;
       return generation.withSeed(seedString(ch),()=>{
-        const g=generation.generateRegisteredCandidate(ch.game,ch.diff,{protocolGeneration:ch.generator,context:'challenge'});
+        const g=ch.game==="tango"?globalThis.QuadludTangoPrecomputedPoolRuntime.seeded(ch.diff,generation.hash32(seedString(ch))):generation.generateRegisteredCandidate(ch.game,ch.diff,{protocolGeneration:ch.generator,context:'challenge'});
         if(!candidateCertified(ch,g))throw new Error('Challenge candidate is not certified at the requested difficulty');
         return g
       })

@@ -87,7 +87,10 @@ function sudokuCellListHuman(cells,limit=8){let names=(cells||[]).map(c=>sudokuC
 
 function sudokuCurrentValueStep(){let session=sudokuLogicSession();return {session,...session.nextValueStep()}}
 
-function sudokuShowLogicalContradiction(w){current.hintFlow=null;clearHintFocus();let b=$('#sboard');if(b)for(let cell of w?.cells||[]){let el=b.children[cell[0]*6+cell[1]];if(el)el.classList.add('error-focus')}showHintNotice(`<b>⚠ ${tr('contradictionFound')}</b><br>${sudokuReasoningPresenter().contradictionText(w)}`);return true}
+function sudokuShowLogicalContradiction(w){
+  const text=sudokuReasoningPresenter().contradictionText(w);
+  if(globalThis.QuadludCoachExit?.stopLate())return;
+  current.hintFlow=null;clearHintFocus();let b=$('#sboard');if(b)for(let cell of w?.cells||[]){let el=b.children[cell[0]*6+cell[1]];if(el)el.classList.add('error-focus')}showHintNotice(`<b>⚠ ${tr('contradictionFound')}</b><br>${text}`);return true}
 
 function sudokuDirectTechniqueAt(r,c,v){
   let cand=sudokuCandidatesAt(r,c);if(cand.length===1&&cand[0]===v)return 'S_NAKED_SINGLE';
@@ -102,6 +105,7 @@ function sudokuDirectTechniqueAt(r,c,v){
 function justifySudokuAt(r,c,v){
   if(!sudokuLogicAvailable())return proofResult('unknown',null,null,[r,c],{logicalStatus:'engine-unavailable'});
   let p=sudokuLogicSession().proveValue([r,c],v),d=p.deduction||null,presenter=sudokuReasoningPresenter(),view=p.status==='proven'&&d?presenter.presentProof(p,current.state):null,reasoning=d?presenter.legacyProofReasoning(p):null,detail={logicalStatus:p.status,reason:p.reason||null,provenValue:p.provenValue??null,fact:p.fact?JSON.parse(JSON.stringify(p.fact)):null,contradiction:p.contradiction?JSON.parse(JSON.stringify(p.contradiction)):null,deduction:reasoning,metrics:p.metrics?JSON.parse(JSON.stringify(p.metrics)):null};
+  if(p.status==='proven'&&reasoning)detail.deduction={...reasoning,parentDigits:current.state.flat().join('')};
   if(p.status==='proven'){let x=proofResult('justified',view?.technique??null,view?.metadata?.coachRank??0,[r,c],detail);x.logicalStatus='proven';return x}
   let outer=p.status==='contradictory'?'unknown':'unjustified',x=proofResult(outer,d?presenter.techniqueForDeduction(d):null,d?presenter.coachRank(d):null,[r,c],detail);x.logicalStatus=p.status;return x
 }
@@ -218,4 +222,8 @@ function findSudokuRank2Hint(){
   return null
 }
 
-function hintS(){if(current?.training)return trainingCoach();if(paused)return;if(showVisibleErrorsBeforeHint())return;if(showExplorationContradictionBeforeHint())return;try{let result=sudokuCurrentValueStep();if(result.contradiction)return sudokuShowLogicalContradiction(result.contradiction);let presenter=sudokuReasoningPresenter(),view=presenter.presentValueStep(result,current.state);if(!view)return showHintNotice(`<b>${tr('noLogicalHint')}</b><br>${tr('slgNoDeduction')}`);let target=view.action.target,[r,c]=[target.row,target.column],reasoning=presenter.legacyValueStepReasoning(result);hintStage('sudoku',[r,c],{move:view.explanation.move,look:view.explanation.where,why:view.explanation.why,reveal:tr('digitRevealed'),rank:view.metadata.coachRank,value:view.action.value,reasoning},()=>{current.state[r][c]=view.action.value;current.sel=[r,c];drawGameUi();maybeAutoFinish()})}catch(err){console.error('Grille 6 proof engine failed',err);showHintNotice(`<b>${tr('hintError')}</b>`)}}
+function hintS(){
+  const guard=globalThis.QuadludCoachExit?.gridRequest;
+  return guard?guard(sudokuPresentHint):sudokuPresentHint();
+}
+function sudokuPresentHint(){if(current?.training)return trainingCoach();if(paused)return;if(showVisibleErrorsBeforeHint())return;if(showExplorationContradictionBeforeHint())return;try{let result=sudokuCurrentValueStep();if(globalThis.QuadludCoachExit?.stopLate())return;if(result.contradiction)return sudokuShowLogicalContradiction(result.contradiction);let presenter=sudokuReasoningPresenter(),view=presenter.presentValueStep(result,current.state);if(globalThis.QuadludCoachExit?.stopLate())return;if(!view)return showHintNotice(`<b>${tr('noLogicalHint')}</b><br>${tr('slgNoDeduction')}`);let target=view.action.target,[r,c]=[target.row,target.column],reasoning=presenter.legacyValueStepReasoning(result);hintStage('sudoku',[r,c],{move:view.explanation.move,look:view.explanation.where,why:view.explanation.why,reveal:tr('digitRevealed'),rank:view.metadata.coachRank,value:view.action.value,reasoning},()=>{current.state[r][c]=view.action.value;current.sel=[r,c];drawGameUi();maybeAutoFinish()})}catch(err){console.error('Grille 6 proof engine failed',err);if(globalThis.QuadludCoachExit?.failure())return;showHintNotice(`<b>${tr('hintError')}</b>`)}}

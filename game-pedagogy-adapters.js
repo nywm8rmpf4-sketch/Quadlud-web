@@ -15,7 +15,7 @@
   const COACH_SECTION_IDS=Object.freeze(['where','rule','why','action']);
   const DOMAIN_METHODS=Object.freeze({
     coach:Object.freeze(['genericHintFallbackAllowed','localizedHint','pieceName','lookText','contextCells','runHint','action']),
-    audit:Object.freeze(['visibleErrors','errorFromAction','errorRuleTitle','errorDetailedMessage','masteryActionEligible','actionEligible','allowsNoPrimaryChange','historyActionText','neutralValue','constructiveValue','moveText','firstKnownLogicalMove','justifyMove','suppressUnjustifiedAfterComplete','historyChangeText']),
+    audit:Object.freeze(['directRootConflict','visibleErrors','errorFromAction','errorRuleTitle','errorDetailedMessage','masteryActionEligible','actionEligible','allowsNoPrimaryChange','historyActionText','neutralValue','constructiveValue','moveText','firstKnownLogicalMove','justifyMove','suppressUnjustifiedAfterComplete','historyChangeText']),
     exploration:Object.freeze(['canAcceptHypothesis','contradiction']),
     learning:Object.freeze(['masteryDirectHint','moveText','applyMove']),
     training:Object.freeze(['hintForTechnique','randomProgress','prepareBase','buildDirect','exerciseDifficulty','buildGenerated','targetStillCorrect','coachText','revealLabel','applyMove']),
@@ -42,7 +42,7 @@
 
   const DEFAULTS=Object.freeze({
     coach:Object.freeze({genericHintFallbackAllowed:()=>true,localizedHint:()=>Object.freeze({}),pieceName:value=>String(value??''),lookText:()=>'',contextCells:()=>Object.freeze([]),action:()=>null}),
-    audit:Object.freeze({visibleErrors:()=>Object.freeze([]),errorFromAction:()=>null,errorRuleTitle:()=>'',errorDetailedMessage:()=>'',masteryActionEligible:()=>true,actionEligible:()=>true,allowsNoPrimaryChange:()=>false,historyActionText:()=>'',neutralValue:()=>null,constructiveValue:value=>value!=null,moveText:()=>'',firstKnownLogicalMove:()=>null,suppressUnjustifiedAfterComplete:()=>false,historyChangeText:()=>''}),
+    audit:Object.freeze({directRootConflict:()=>null,visibleErrors:()=>Object.freeze([]),errorFromAction:()=>null,errorRuleTitle:()=>'',errorDetailedMessage:()=>'',masteryActionEligible:()=>true,actionEligible:()=>true,allowsNoPrimaryChange:()=>false,historyActionText:()=>'',neutralValue:()=>null,constructiveValue:value=>value!=null,moveText:()=>'',firstKnownLogicalMove:()=>null,suppressUnjustifiedAfterComplete:()=>false,historyChangeText:()=>''}),
     exploration:Object.freeze({canAcceptHypothesis:()=>false}),
     learning:Object.freeze({masteryDirectHint:()=>null,moveText:()=>''}),
     training:Object.freeze({randomProgress:()=>false,prepareBase:()=>false,buildDirect:()=>null,exerciseDifficulty:()=>null,buildGenerated:()=>null,targetStillCorrect:()=>false,coachText:()=>'',revealLabel:()=>''}),

@@ -60,7 +60,7 @@ function addHypotheticalBadge(boardNode,item){
   let badge=el.querySelector?.(':scope > .walkthrough-hypothetical-badge');if(!badge){badge=root.document.createElement('span');badge.className='walkthrough-hypothetical-badge hf39-marker-badge';badge.setAttribute('aria-hidden','true');el.appendChild(badge)}badge.textContent=String(item.sequenceIndex)
 }
 function decorate(){
-  const boardNode=board();if(!boardNode)return false;clear(boardNode);
+  const boardNode=board();if(!boardNode)return false;if(boardNode.dataset.trialPaint)return true;clear(boardNode);
   const move=entryMove(currentEntry()),projection=projectionForMove(move);if(!projection)return false;
   applyCells(boardNode,projection.contextCells,'walkthrough-causal-context');
   applyCells(boardNode,projection.focusCells,'walkthrough-causal-focus');

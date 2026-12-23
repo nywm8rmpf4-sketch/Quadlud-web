@@ -8,10 +8,11 @@
   const contract=(typeof module==='object'&&module.exports)?require('./reasoning-presentation.js'):root?.QuadludReasoningPresentation;
   const logic=(typeof module==='object'&&module.exports)?require('./nonogram-logic.js'):root?.NonogramLogic;
   const difficulty=(typeof module==='object'&&module.exports)?require('./nonogram-difficulty.js'):root?.NonogramDifficulty;
-  const api=factory(contract,logic,difficulty);
+  const initial=(typeof module==='object'&&module.exports)?require('./initial-return.js'):root?.QuadludInitialReturn;
+  const api=factory(contract,logic,difficulty,initial);
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.QuadludNonogramReasoningPresenter=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(ReasoningPresentation,Logic,Difficulty){
+})(typeof globalThis!=='undefined'?globalThis:this,function(ReasoningPresentation,Logic,Difficulty,initial){
 'use strict';
 if(!ReasoningPresentation||typeof ReasoningPresentation.captureEngineEvidence!=='function')throw new Error('NonogramReasoningPresenter requires QuadludReasoningPresentation');
 if(!Logic||typeof Logic.analyzeLine!=='function')throw new Error('NonogramReasoningPresenter requires NonogramLogic');
@@ -77,6 +78,28 @@ function contradictionAnalysis(w){
   return freezeDeep({rule:'N_CONTRADICTION',line:clone(w.line),clues:clone(w.clues||[]),visibleState:clone(w.visibleState||[]),cluePlacementCount:placements.length,rejectedPlacements:rejected,focus:contradictionFocus(w)})
 }
 function formatTemplate(text,vars={}){return String(text??'').replace(/\{([A-Za-z0-9_]+)\}/g,(_,k)=>vars[k]??'')}
+// Only a verified, full row and a single undo to the native root are eligible.
+function fullRowReturn(catalog,language,row,column,width){
+  const table=catalog?.getGameResources('nonogram')?.translations;
+  if(!table||!Object.hasOwn(table,language)||!Number.isInteger(width)||width<1||width>10||
+     !Number.isInteger(row)||row<0||row>=10||!Number.isInteger(column)||column<0||column>=width)return null;
+  const button=initial?.button(catalog,language,1);
+  if(!button||!table[language])return null;
+  const own=table[language],rtl=catalog.RTL_LANGS.has(language);
+  const isolate=x=>rtl?'\u2066'+x+'\u2069':String(x);
+  function read(k,fields){
+    const text=Object.hasOwn(own,k)&&own[k];
+    if(typeof text!=='string'||!text.trim()||text===k||/[<>&{}\u202a-\u202e\u2066-\u2069]/.test(text.replace(/\{[a-z]+\}/g,'')))return null;
+    const names=Array.from(text.matchAll(/\{([a-z]+)\}/g),m=>m[1]);
+    return names.sort().join(',')===fields?text:null;
+  }
+  const title=read('N_CONTRADICTION','');
+  const detail=read('ngFullRowConflict','cell,clue,count,row');
+  if(!title||!detail)return null;
+  const letter=String.fromCharCode(65+row);
+  const params={row:isolate(letter),cell:isolate(letter+(column+1)),clue:isolate(width),count:isolate(width)};
+  return {title,detail:formatTemplate(detail,params),button};
+}
 function createPresenter(options={}){
   const rawTr=typeof options.tr==='function'?options.tr:null;
   const gridCoordinates=options.gridCoordinates||(typeof globalThis!=='undefined'?globalThis.QuadludGridCoordinates:null);
@@ -135,5 +158,5 @@ function createPresenter(options={}){
   function contradictionExplanation(w){const a=contradictionAnalysis(w);if(!a)return null;const base=contradictionText(w),detail=contradictionDetailHtml(a);return freezeDeep({title:techniqueTitle('N_CONTRADICTION'),where:`${lineLabel(w.line)} — ${text('ngClue')} ${clueText(w.clues)}.`,why:detail?`${base}<br>${detail}`:base,focus:clone(a.focus),analysis:clone(a),placementDetailShown:!!detail})}
   return Object.freeze({GAME,SOURCE,VERSION,techniqueTitle,focusForDeduction,engineDeduction,signature,whereText,whyText,moveText,explanation,legacyReasoning,presentation,contradictionFocus,contradictionAnalysis,contradictionExplanation,contradictionText,text})
 }
-return Object.freeze({VERSION,GAME,SOURCE,PLACEMENT_DETAIL_LIMIT,TECHNIQUE_TITLES,createPresenter,focusForDeduction,engineDeduction,signature,placementDetailEligible,placementDetailHtml,contradictionFocus,contradictionAnalysis});
+return Object.freeze({VERSION,GAME,SOURCE,PLACEMENT_DETAIL_LIMIT,TECHNIQUE_TITLES,fullRowReturn,createPresenter,focusForDeduction,engineDeduction,signature,placementDetailEligible,placementDetailHtml,contradictionFocus,contradictionAnalysis});
 });

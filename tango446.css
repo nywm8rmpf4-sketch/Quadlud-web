@@ -1,0 +1,119 @@
+:root[data-theme=dark] :is(#tboard,[data-tango-tutor],.board.sudoku,#pboard){background:var(--bg);color:var(--ink)}
+:root[data-theme=dark] :is(#tboard,[data-tango-tutor],.board.sudoku,.board.nonogram-board)>.cell{border-color:#797f76}
+:root[data-theme=dark] :is(#tboard,[data-tango-tutor]) .relation{background:var(--soft);border-color:var(--line);color:var(--ink)}
+:root[data-theme=dark] .board.sudoku>.cell.fixed:not(.peer):not(.same-value){background:var(--soft);color:var(--ink)}
+:root[data-theme=dark] .board.sudoku>.cell.boxR{border-right-color:var(--line)}
+:root[data-theme=dark] .board.sudoku>.cell.boxB{border-bottom-color:var(--line)}
+:root[data-theme=dark] .board.sudoku>.cell.selected{outline-color:#8fdbc9}
+:root[data-theme=dark] .board.nonogram-board>.ng-group-right{border-right-color:var(--line)}
+:root[data-theme=dark] .board.nonogram-board>.ng-group-bottom{border-bottom-color:var(--line)}
+:root[data-theme=dark] #pboard{--patch-grid-line:#797f76}
+:root[data-theme=dark] #pboard>.patch-cell:not(.paint){--patch-fill:var(--bg)!important}
+:root[data-theme=dark] #pboard>.patch-cell:not(.paint) .patch-clue{background:var(--soft);color:var(--ink);border-color:var(--line)}
+:root[data-theme=dark] :is(#qboard,.walkthrough-queens-coordinate-wrap) .mark{color:#20231f}
+:root[data-theme=dark] :is(#tboard,[data-tango-tutor],.sudoku) :is(.walkthrough-causal-hypothesis,.walkthrough-causal-hypothetical-move){outline-color:#dab3ff!important}
+:root[data-theme=dark] :is(#tboard,[data-tango-tutor],.sudoku) .walkthrough-causal-contradiction{outline-color:#ff9999!important}
+:root[data-theme=dark] :is(.game-card,.daily-card,.daily-game,.stats-card,.settings-card){color:var(--ink)}
+
+:root[data-theme="dark"] .walkthrough-board{
+ background:var(--bg)!important;color:var(--ink);border-color:var(--line);}
+ :root[data-theme="dark"] .walkthrough-board > .cell{border-color:#797f76!important;color:var(--ink)}
+ :root[data-theme="dark"] .walkthrough-board .relation{background:var(--soft)!important;color:var(--ink)!important;border-color:var(--line)!important}
+ :root[data-theme="dark"] .walkthrough-board .printed-focus{outline-color:#7fdfc9!important}
+ :root[data-theme="dark"] .walkthrough-board .deduced-link{color:#ebcaff;background:#321d46}
+ :root[data-theme="dark"] .walkthrough-board .cell[data-trial] .trial-piece{color:#e1bbff}
+ :root[data-theme="dark"] .walkthrough-board .cell[data-trial=word] .trial-piece{color:#a8ebff}
+ :root[data-theme="dark"] .walkthrough-board .cell[data-trial=assume], :root[data-theme="dark"] .walkthrough-board .cell[data-trial=effect]{outline-color:#d7a9ff!important}
+ :root[data-theme="dark"] .walkthrough-board .cell[data-conflict]{outline-color:#ff9797!important}
+ :root[data-theme="dark"] .walkthrough-board .cell.walkthrough-causal-conclusion{outline-color:#ffbf66!important}
+
+.walkthrough-board .printed-focus{outline:2px solid #166474!important;outline-offset:1px}
+.walkthrough-board .deduced-link{position:absolute;display:grid;place-items:center;pointer-events:none;z-index:40;color:#68228c;background:white;border:2px dashed currentColor;border-radius:50%;box-sizing:border-box;width:23px;height:23px;font:800 17px/1 system-ui;transform:translate(-50%,-50%)}
+.walkthrough-board .deduced-link.d{top:100%;left:50%}
+.walkthrough-board .deduced-link.r{left:100%;top:50%}
+
+.walkthrough-board .cell[data-trial]{position:relative}
+.walkthrough-board .trial-piece{font:700 clamp(21px,6.6vw,34px)/1 system-ui;color:#663698;pointer-events:none}
+.walkthrough-board .trial-mark{position:absolute;top:4px;left:4px;padding:0 2px;border-radius:3px;background:#61388b;color:white;font:800 10px/13px system-ui;z-index:15}
+.walkthrough-board .cell[data-trial=word] .trial-piece{color:#165a74}
+.walkthrough-board .cell[data-trial=word] .trial-mark{background:#165a74}
+.walkthrough-board .cell[data-conflict] .trial-mark{background:#982936}
+.walkthrough-board .cell[data-trial=effect]{outline:2px dashed #75449b!important;outline-offset:-4px}
+.walkthrough-board .cell[data-focus]{box-shadow:inset 0 0 0 5px #19786638!important}
+.walkthrough-board .cell[data-conflict]{outline:3px dashed #a53c3c!important;outline-offset:-4px}
+.walkthrough-help-note[data-legend]{color:var(--ink);font-weight:650}
+
+.pool446{margin:1rem auto;max-width:32rem;text-align:center}.pool446 summary{cursor:pointer;font-weight:650}.pool446 select{padding:.6rem;margin:.6rem;border-radius:.6rem;color:var(--ink);background:var(--bg)}
+
+.pool446{padding:.75rem;border:1px solid var(--line);border-radius:1rem;color:var(--ink);background:var(--soft)}
+.pool446 summary{font-size:.95rem;line-height:1.6}
+.pool446 select{max-width:65%;min-height:44px}
+#testBuildId{margin-inline-start:.4rem}
+@media(max-width:420px){.game-card h2{overflow-wrap:anywhere;font-size:clamp(.95rem,4.8vw,1.25rem)}}
+
+/* Deduced relationships, distinct from printed edges and trial symbols. */
+.walkthrough-board .cell[data-link-end]{position:relative;outline:2px dashed #126450!important;outline-offset:-4px}
+.walkthrough-board .cell[data-proof-move]{box-shadow:inset 0 0 0 3px #ab5300!important}
+.walkthrough-board .proof-link{position:absolute;inset:auto auto 4px 50%;transform:translateX(-50%);border-radius:4px;padding:1px 3px;background:#115b4b;color:white;font:700 clamp(10px,2.8vw,13px)/1.15 system-ui;pointer-events:none}
+.proof-patterns{width:min(100%,24rem);margin:.4rem auto;border-spacing:2px;text-align:center;line-height:1.25;color:var(--ink);table-layout:fixed}
+.proof-patterns th{font-size:.85rem}
+.proof-patterns td{font:600 1.1rem/1.25 system-ui}
+.proof-patterns .proof-key{background:#115b4b;color:white;border-radius:4px}
+:root[data-theme=dark] .walkthrough-board .cell[data-link-end]{outline-color:#85efd2!important}
+:root[data-theme=dark] .walkthrough-board .cell[data-proof-move]{box-shadow:inset 0 0 0 3px #ffbf66!important}
+:root[data-theme=dark] :is(.proof-patterns .proof-key,.walkthrough-board .proof-link){background:#a4efda;color:#10372d}
+.walkthrough-board .proof-sequence{position:absolute;inset:4px auto auto 4px;border-radius:50%;width:1.3em;text-align:center;background:#115b4b;color:white;font:700 11px/1.3 system-ui;pointer-events:none}
+:root[data-theme=dark] .walkthrough-board .proof-sequence{background:#a4efda;color:#10372d}
+
+/* The contrary assumption is a labelled chip, not a second playing piece. */
+.walkthrough-board .cell[data-proof-move]{position:relative}
+.walkthrough-board .trial-counter{position:absolute;bottom:1px;right:1px;z-index:16;padding:0 3px;background:#612884;color:#fff;border-radius:4px;font:800 11px/13px system-ui;pointer-events:none}
+.walkthrough-board [data-proof-move] .walkthrough-chain-badge{position:absolute!important;top:1px!important;right:1px!important;min-width:13px;height:13px;font-size:10px;padding:0 1px}
+.walkthrough-board[data-proof-scope=conditional] .cell .proof-link:not([data-context-link]),.walkthrough-board[data-proof-scope=conditional] .cell .proof-sequence{background:#612884!important;color:white!important}
+.walkthrough-board .cell[data-trial=assume] .proof-link{left:1px;bottom:1px;transform:none;font-size:9px;padding:0 1px}
+/* Reserve separate corners for path numbers, trial labels and printed links. */
+.walkthrough-board[data-proof-scope] .cell .trial-mark{left:auto;right:1px;top:1px}
+.walkthrough-board .cell .proof-sequence{top:1px;left:1px}
+.walkthrough-board .cell .proof-link{left:1px;bottom:1px;transform:none;padding:0 1px;font-size:10px;line-height:12px}
+.walkthrough-board .cell .trial-counter{padding:0 1px;font-size:10px;line-height:12px}
+/* Keep corner labels clear of the printed cross on the lower border. */
+.walkthrough-board[data-proof-scope] .cell:has(>.relation.d) .proof-link,
+.walkthrough-board .cell:has(>.relation.d) .proof-link[data-context-link],
+.walkthrough-board[data-proof-scope] .cell:has(>.relation.d) .trial-counter{bottom:4px;padding:0;line-height:11px;letter-spacing:-.3px;transform:scaleX(.84)}
+.walkthrough-board[data-proof-scope] .cell:has(>.relation.d) .proof-link,
+.walkthrough-board .cell:has(>.relation.d) .proof-link[data-context-link]{left:0;transform-origin:left bottom}
+.walkthrough-board[data-proof-scope] .cell:has(>.relation.d) .trial-counter{right:0;transform-origin:right bottom}
+
+/* Keep header, steps and proof in one rail opposite the coordinate board. */
+@media (orientation:landscape) and (min-width:700px) and (max-height:520px){
+ body.tutor-active .walkthrough-panel:has(> .tango-coordinate-wrap){
+  grid-template-columns:minmax(0,1fr) clamp(270px,74dvh,320px);
+  column-gap:12px;
+ }
+ body.tutor-active .walkthrough-panel:has(> .tango-coordinate-wrap) > :is(.walkthrough-head,.walkthrough-actions-top,.walkthrough-scroll){
+  grid-column:1;
+  min-width:0;
+ }
+ body.tutor-active .walkthrough-panel:has(> .tango-coordinate-wrap) .walkthrough-actions-top .btn{
+  font-size:12px;
+  padding-inline:6px;
+  flex:1 1 0;
+  min-width:0;
+ }
+}
+
+/* Do not ellipsize the refusal on a narrow game screen. */
+body:has(#tboard) #toast{white-space:normal;overflow-wrap:anywhere;text-align:center}
+
+/* Keep the restore notification clear of the restart actions. */
+body:has(#modal.tutor-restart) #toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+
+.walkthrough-board .cell:has(>[data-context-link]){position:relative}
+.walkthrough-board .cell [data-context-link]{font-weight:600}
+.walkthrough-board .cell [data-context-link=trial]{background:#612884!important;color:white!important}
+
+.walkthrough-explanation .proof-memory{font:600 13px/1.5 system-ui;color:#115b4b}
+.walkthrough-explanation .proof-memory span{white-space:nowrap;display:inline-block;margin-inline-end:.75em}
+.walkthrough-explanation .proof-memory[data-scope=trial]{color:#612884}
+:root[data-theme=dark] .walkthrough-explanation .proof-memory{color:#a4efda}
+:root[data-theme=dark] .walkthrough-explanation .proof-memory[data-scope=trial]{color:#e4c5ff}

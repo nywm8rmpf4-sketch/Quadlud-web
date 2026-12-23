@@ -35,12 +35,61 @@ function evaluatePlanHumanProof(session,plan){
   return {plan,displayProof,cost,plannerCost,stableKey:planStableKey(plan)}
 }
 function compareHumanCandidate(a,b){return compareVector(a.cost,b.cost)||compareVector(a.plannerCost,b.plannerCost)||a.stableKey.localeCompare(b.stableKey)}
+// B3 strict proof bound: only the audited, immutable ranking stack is eligible.
+// A missing bridge, unknown comparator (including rewritten sources), or tie
+// keeps the full evaluation. No candidate or planner budget is removed.
+const humanBridge=root.QuadludTangoHumanCostBridge;
+function supportsBound(){
+  const T=Base._test,B=root.QuadludTangoCognitivePedagogyBridge,C=root.QuadludCognitiveCost;
+  if(!Base.__quadludCognitivePedagogyR1||!Base.__quadludHumanCostCorrectionV5||
+     Base.VERSION!==6||humanBridge?.VERSION!==5||B?.VERSION!==3||
+     C?.MODEL_ID!=='quadlud-cognitive-load-v1'||Base.cognitiveModel!==C.MODEL_ID||
+     Base.cognitivePatternCatalog!=='tango-cognitive-patterns-v1'||
+     ![Base,T,humanBridge,B,C].every(Object.isFrozen))return false;
+  const exact=(fn,source)=>typeof fn==='function'&&Function.prototype.toString.call(fn)===source;
+  return typeof T?.engineCognitiveCandidate==='function'&&typeof T.directCognitiveCandidates==='function'&&
+    T.engineCognitiveCandidate===B._test?.engineCandidate&&T.directCognitiveCandidates===B._test.directCandidates&&
+    T.compareCognitiveProofCandidates===B._test.compareProofCandidates&&
+    T.compareProofCandidates===humanBridge._test?.compareProofCandidates&&
+    exact(T.compareCostVector,`function compareCostVector(a,b){for(let i=0;i<Math.max(a?.length||0,b?.length||0);i++){const x=Number(a?.[i])||0,y=Number(b?.[i])||0;if(x!==y)return x-y}return 0}`)&&exact(C.compareCostVector,`function compareCostVector(a,b){
+  for(let i=0;i<Math.max(a?.length||0,b?.length||0);i++){
+    const x=finite(a?.[i],0),y=finite(b?.[i],0);if(x!==y)return x-y;
+  }
+  return 0;
+}`);
+}
+const supportedRanking=supportsBound();
+// A direct relation already strictly ahead cannot lose to line support.
+// Its only alternative, contradiction, costs at least 1.5 + 1.5 > 2.5.
+// Retain the exact score and materialize full metadata on demand.
+function deferred(session,plan,bestByMove){
+  if(plan.deduction?.rule!=='LINE_DOMAIN_SUPPORT'||!supportedRanking||
+     root.QuadludTangoHumanCostBridge!==humanBridge||!planner()._test?.planCostVector)return null;
+  const T=Base._test,engine=T.engineCognitiveCandidate(Base,session,plan);
+  if(!Array.isArray(engine?.cognitiveCostVector)||!engine.cognitiveCostVector.every(Number.isFinite)||!strictlyBehind(engine.cognitiveCostVector,bestByMove))return null;
+  const direct=T.directCognitiveCandidates(Base,session,plan.target,plan.value);
+  if(direct.length!==1||JSON.stringify(direct[0].deduction)!==JSON.stringify(engine.deduction)||
+     JSON.stringify(direct[0].cognitiveCostVector)!==JSON.stringify(engine.cognitiveCostVector))return null;
+  let full;
+  return {plan,cost:engine.cognitiveCostVector.slice(),plannerCost:planner()._test.planCostVector(plan),
+    stableKey:planStableKey(plan),get displayProof(){
+      return (full??=evaluatePlanHumanProof(session,plan)).displayProof;
+    }};
+}
+function strictlyBehind(cost,previous){
+  if(cost[0]!==0||cost[1]!==0||cost[2]!==2.5)return false;
+  for(const c of previous.values()){
+    if(c.cost[0]===0&&c.cost[1]===0&&c.cost[2]<cost[2]&&
+       c.displayProof?.deduction?.rule==='RELATION_PROPAGATION')return true;
+  }
+  return false;
+}
 function chooseGloballySimplestPlan(session,diff,options={}){
   const frontier=playableDirectPlans(session,diff,options);
   if(!frontier||!frontier.plans.length)return Base.planHumanMove(session,diff);
   const bestByMove=new Map();
   for(const plan of frontier.plans){
-    const scored=evaluatePlanHumanProof(session,plan),key=moveKey(plan),previous=bestByMove.get(key);
+    const scored=deferred(session,plan,bestByMove)||evaluatePlanHumanProof(session,plan),key=moveKey(plan),previous=bestByMove.get(key);
     if(!previous||compareHumanCandidate(scored,previous)<0)bestByMove.set(key,scored)
   }
   const ranked=[...bestByMove.values()].sort(compareHumanCandidate),chosen=ranked[0];
@@ -136,15 +185,141 @@ function decorateProgressiveProof(){
 function installProgressiveRender(){if(typeof renderWalkthrough!=='function'||renderWalkthrough.__quadludHumanProgressiveV4)return false;const previous=renderWalkthrough;const wrapped=function(options={}){const result=previous(options);decorateProgressiveProof();return result};wrapped.__quadludHumanProgressiveV4=true;wrapped.__quadludPrevious=previous;renderWalkthrough=wrapped;return true}
 
 function showCoach(html){showHintNotice(html);root.QuadludCoachPresentationRuntime?.decorateCoachNotice?.('tango')}
-function coachFailure(plan,presenter){try{current.hintFlow=null;clearHintFocus()}catch(_){ }if(plan?.status==='contradictory'||plan?.status==='contradiction')return showCoach(`<b>⚠ ${tr('contradictionFound')}</b><br>${presenter?.contradictionText?.(plan.contradiction)||tr('errorDetected')}`);if(plan?.status==='blocked'||plan?.status==='stuck')return showCoach(`<b>${tr('noLogicalHint')}</b>`);if(plan?.status==='solved')return showCoach(`<b>${tr('congrats')}</b>`);return showCoach(`<b>${tr('hintError')}</b>`)}
+function coachFailure(plan,presenter){try{current.hintFlow=null;clearHintFocus()}catch(_){ }if(plan?.status==='contradictory'||plan?.status==='contradiction')return showCoach(`<b>⚠ ${tr('contradictionFound')}</b><br>${presenter?.contradictionText?.(plan.contradiction)||tr('errorDetected')}`);if(plan?.status==='blocked'||plan?.status==='stuck')return showCoach(`<b>${tr('noLogicalHint')}</b>`);if(plan?.status==='solved')return showCoach(`<b>${tr('congrats')}</b>`);if(globalThis.QuadludCoachExit?.failure())return;return showCoach(`<b>${tr('hintError')}</b>`)}
 function focusCoachStage(stage,final=false){if(!stage?.deduction||typeof tangoFocusDeduction!=='function')return false;tangoFocusDeduction(stage.deduction,!!final);const board=root.document?.querySelector?.('#tboard')||root.document?.querySelector?.('.board');if(!final)board?.querySelectorAll?.('.hint-context').forEach(el=>{el.classList.remove('hint-context');el.classList.add('hint-substep-focus')});return true}
+const attest=(function integrity(){
+ const json=JSON.stringify,format='3.2.1/expert-r4/2';
+ const coordinate=i=>Number.isInteger(i)&&i>=0&&i<6;
+ function encode(s,h,n){
+  try{
+   const a=n.action,p=h.nodes[n.parent],start=h.nodes.h0,r=a.reasoning;
+   if(s.game!=='tango'||s.diff!=='expert'||s.training||s.n!==6||!s.attemptId||
+      h!==s.moveHistory||h.schema!==1||h.nodes[n.id]!==n||p===n||p.id!==n.parent||
+      !p.children.includes(n.id)||n.error||a.type!=='COACH_APPLY'||a.game!=='tango'||
+      a.coachStage!==3||a.coachFlowVersion!==8||!Number.isFinite(a.at)||
+      r.schema!==2||r.game!=='tango'||r.source!=='tango-inference-engine'||
+      r.humanProofPolicy!=='tango-human-proof-minimal-v4'||!r.humanProofKind||!r.rule||
+      !Array.isArray(r.premises)||!r.premises.length||!Array.isArray(r.conclusions))return null;
+   const {target,value}=r.selectedMove,[row,column]=target;
+   if(target.length!==2||!coordinate(row)||!coordinate(column)||![0,1].includes(value)||
+      !r.conclusions.some(c=>c.type==='VALUE'&&json(c.cell)===json(target)&&c.value===value)||
+      p.snapshot.game!=='tango'||p.snapshot.state[row][column]!==-1||
+      json(a.changes)!==json([{row,column,from:-1,to:value}]))return null;
+   const after=p.snapshot.state.map(line=>line.slice());after[row][column]=value;
+   if(n.snapshot.game!=='tango'||json(after)!==json(n.snapshot.state)||
+      n.snapshot.tangoPendingCell!==null||json(n.snapshot.tangoDerivedRelations)!=='[]')return null;
+   // No cursor, child preference, or other mutable bookkeeping in the binding.
+   return format+'/'+globalThis.DifficultyRating.fingerprintCanonical({format,attempt:s.attemptId,started:s.startedAt,game:s.game,level:s.diff,
+     givens:[...s.givens].sort((a,b)=>a-b),edges:s.edges,initial:start.snapshot,
+     rootAt:start.action.at,parent:p.id,parentAt:p.action.at,before:p.snapshot,
+     id:n.id,action:a,after:n.snapshot})
+  }catch{return null}
+ }
+ function issue(s,h,parent,before,reasoning){
+  const n=h.nodes[h.cursor];
+  if(h!==s.moveHistory||n.parent!==parent.id||h.nodes[parent.id]!==parent||
+    json(parent.snapshot)!==before||json(n.action.reasoning)!==json(reasoning)||
+    json(n.snapshot.state)!==json(s.state))return false;
+  const value=encode(s,h,n);
+  if(!value)return false;
+  n.expertIntegrity=value;
+  return true
+ }
+ function read(s,h,n){
+  if(n.expertIntegrity===undefined&&!(s?.game==='tango'&&s.diff==='expert'&&!s.training&&
+    (n.action?.type==='COACH_APPLY'||n.action?.coachFlowVersion===8||n.qualification?.origin==='guided')))return null;
+  if(typeof n.expertIntegrity!=='string'||n.expertIntegrity!==encode(s,h,n))
+   return {schema:1,status:'LEGAL_UNPROVED',source:'visible-state',origin:'guided',assessment:'unknown',reason:'expert-integrity'};
+  return null // Retain the normal gates. Matching does not grant authority.
+ }
+ return {issue,read}
+})();
 function installCoach(){
   if(typeof tangoCoachHandleDeduction!=='function'||tangoCoachHandleDeduction.__quadludHumanProgressiveV4)return false;
-  const coherent=function(_raw){let engine;try{engine=tangoLogicSession()}catch(error){return coachFailure({status:'error',error},null)}const presenter=tangoReasoningPresenter(),plan=chooseGloballySimplestPlan(engine,current?.diff);if(plan?.status!=='move')return coachFailure(plan,presenter);const activeDeduction=plan.displayDeduction||plan.deduction,stages=cognitiveProofStagesForDeduction(activeDeduction,presenter),boardKey=historySnapshotKey(),sig=plan.humanSignature||`${moveKey(plan)}|${plan.displayProof?.kind||''}`,flow=current.hintFlow,isSame=flow?.kind==='tango-human-progressive-proof'&&flow.boardKey===boardKey&&flow.signature===sig,total=stages.length+1;
-    if(!isSame){current.hintFlow={kind:'tango-human-progressive-proof',boardKey,signature:sig,stageIndex:0,flowVersion:8,plan:copy(plan)};coachUsage(1,stages[0]?.presentation?.technique||null);focusCoachStage(stages[0],false);showCoach(`<span class="coach-progress">1/${total}</span><b>${tr('where')} :</b> ${stages[0]?.presentation?.explanation?.where||presenter.presentation(activeDeduction).explanation?.where||''}`);saveCurrent();return}
-    const active=flow.plan||plan,activeD=active.displayDeduction||active.deduction,activeStages=cognitiveProofStagesForDeduction(activeD,presenter),next=Math.min(activeStages.length,Number(flow.stageIndex||0)+1),stage=activeStages[next-1];if(!stage)return coachFailure({status:'error',reason:'missing-stage'},presenter);
-    if(stage.kind!=='action'){flow.stageIndex=next;if(next===1)coachUsage(2,stage.presentation?.technique||null);focusCoachStage(stage,false);const title=stage.presentation?.explanation?.title||tr('logic'),why=stage.presentation?.explanation?.why||'';showCoach(`<span class="coach-progress">${next+1}/${activeStages.length+1}</span><b>${title}</b>${why?`<br>${why}`:''}`);saveCurrent();return}
-    const before=historySnapshotKey();coachUsage(3,stage.presentation?.technique||null);markHintUsed();updateScoreFlags();focusCoachStage(stage,true);if(!Base._test?.applyVisibleMove?.(active)){current.hintFlow=null;showCoach(`<b>${tr('hintError')}</b>`);return}drawGameUi();const reasoning={...presenter.legacyReasoning(activeD,[]),humanProofPolicy:POLICY,humanProofKind:active.displayProof?.kind||'engine-proof',selectedMove:{target:copy(active.target),value:active.value}};historyRecord({type:'COACH_APPLY',reasoning,coachStage:3,coachFlowVersion:8},before);current.hintFlow=null;const title=stage.presentation?.explanation?.title||'',why=stage.presentation?.explanation?.why||'',action=stage.presentation?.explanation?.move||presenter.conclusionText(activeD);showCoach(`<span class="coach-progress">${activeStages.length+1}/${activeStages.length+1}</span>${title?`<b>${title}</b>`:''}${title&&why?'<br>':''}${why}${action?`<br><b>${tr('hintMove')} :</b> ${action}`:''}`);maybeAutoFinish();saveCurrent();haptic(12)
+  const offers=new WeakMap();
+  root.QuadludR4Controls=Object.freeze({get:flow=>offers.get(flow)});
+  const coherent=function(_raw){let engine;try{engine=tangoLogicSession()}catch(error){return coachFailure({status:'error',error},null)}const presenter=tangoReasoningPresenter(),plan=globalThis.QuadludCoachSession?.read()||chooseGloballySimplestPlan(engine,current?.diff);if(globalThis.QuadludCoachExit?.stopLate())return;if(plan?.status!=='move')return coachFailure(plan,presenter);const activeDeduction=plan.displayDeduction||plan.deduction,stages=cognitiveProofStagesForDeduction(activeDeduction,presenter),boardKey=historySnapshotKey(),sig=plan.humanSignature||`${moveKey(plan)}|${plan.displayProof?.kind||''}`,total=stages.length+1;
+      const retained=copy(plan);
+      if(globalThis.QuadludCoachExit?.stopLate())return;
+      current.hintFlow={kind:'tango-human-progressive-proof',boardKey,signature:sig,stageIndex:0,flowVersion:8,plan:retained};
+    if(activeDeduction.rule==='BALANCE_QUOTA'&&activeDeduction.conclusions.length===2&&
+       stages.length===1&&stages[0].kind==='action'&&['fr','en'].includes(locale())){
+      const one=activeDeduction.conclusions.find(c=>sameCell(c.cell,plan.target)&&c.value===plan.value);
+      if(one){
+        const e=stages[0].presentation.explanation;
+        e.why=presenter.advancedExplanation(activeDeduction);
+        e.move=presenter.conclusionText({conclusions:[one]});
+      }
+    }
+    const flow=current.hintFlow;
+        const session=current,h=session.moveHistory,node=h.nodes[h.cursor],language=locale(),
+      epoch=()=>root.QuadludCoachSession?.stats().epoch,turn=epoch();
+    const cursor=h.cursor,attempt=session.attemptId,grid=session.generationStats?.poolEntryId,
+      receipt=root.QuadludCoachSession?.consumption?.();
+    let used=false,position=0;
+    const valid=()=>!used&&current===session&&session.hintFlow===flow&&flow.plan===retained&&
+      h===session.moveHistory&&h.nodes[h.cursor]===node&&flow.stageIndex===position&&
+      !paused&&!session.completed&&!session.lastError&&language===locale()&&turn===epoch()&&
+      (!plan.pendingConclusionContinuation||root.QuadludCoachSession?.quotaPlan()?.humanSignature===sig)&&
+      boardKey===historySnapshotKey()&&flow.boardKey===boardKey&&flow.signature===sig;
+    function rememberShown(){
+      const notice=document.getElementById('hintNotice'),text=notice?.querySelector('.hint-notice-text');
+      if(!valid()||!text?.getClientRects().length||!notice.querySelector('#coachWindowApply')||
+         !text.innerText.trim()||!Array.isArray(plan.target)||plan.target.length!==2||
+         plan.target[0]!==retained.target?.[0]||plan.target[1]!==retained.target?.[1]||plan.value!==retained.value)return false;
+      if(JSON.stringify(plan)===JSON.stringify(retained))root.QuadludCoachSession?.rememberQuota?.(plan);
+      return root.QuadludShownR4?.note(session,plan.target[0],plan.target[1],plan.value)
+    }
+    function bind(notice,button,pattern,label){
+      const active=plan,activeD=activeDeduction,activeStages=stages;
+      const final=pattern||position===stages.length;
+      const stage=stages[final?stages.length-1:position];
+      if(!stage||final&&stage.kind!=='action'){button.disabled=true;return}
+      button.id=final?'coachWindowApply':'coachR4Next';
+      button.className=final?'btn primary coach-window-apply':'btn coach-window-more';
+      button.textContent=final?label:stage.kind==='action'?tr('lessonShowMove'):tr('hintWhy');
+      const text=notice.querySelector('.hint-notice-text');
+      const content=()=>Array.from(text.childNodes).filter(n=>!n.classList?.contains('pedagogy-persona-coach')).map(n=>n.textContent).join('');
+      const rendered=content(),at=position,caption=button.textContent;
+      button.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        if(!event.isTrusted||event.currentTarget!==button||button.disabled||!button.isConnected||
+           notice!==document.getElementById('hintNotice')||!notice.contains(button)||!notice.contains(text)||
+           !valid()||position!==at||button.textContent!==caption||content()!==rendered||
+           !button.getClientRects().length||!text.getClientRects().length)return;
+        const boundary=root.QuadludMoveTrust?.currentBoundary();
+        // Recheck the same proved return as at admission, on both reveal and explicit apply.
+        if(!boundary?.valid||boundary.cursorNodeId!==cursor||h.cursor!==cursor||
+           session.attemptId!==attempt||session.generationStats?.poolEntryId!==grid||
+           root.QuadludCoachSession?.consumption?.()!==receipt||
+           JSON.stringify(retained)!==JSON.stringify(plan)||
+           (boundary.undoCount!==0&&!root.QuadludCoachSession?.returnedCheckpoint?.(boundary))||
+           root.QuadludCoachExit?.stopLate())return;
+        if(!final){
+          flow.stageIndex=++position;
+          if(position===1)coachUsage(2,stage.presentation?.technique||null);
+          focusCoachStage(stage,false);
+          const title=stage.presentation?.explanation?.title||tr('logic'),why=stage.presentation?.explanation?.why||'';
+          const move=stage.kind==='action'?(stage.presentation?.explanation?.move||presenter.conclusionText(activeD)):'';
+          showCoach('<span class="coach-progress">'+(position+1)+'/'+total+'</span><b>'+title+'</b>'+
+            (why?'<br>'+why:'')+(move?'<br><b>'+tr('hintMove')+' :</b> '+move:''));
+          if(stage.kind==='action'&&move)rememberShown();
+          saveCurrent();
+          document.querySelector('#hintNotice .coach-window-actions button')?.focus({preventScroll:true});
+          return
+        }
+        if(button.id!=='coachWindowApply'||
+           pattern&&!root.QuadludCoachSession?.pattern(retained)||!valid())return;
+        used=true;button.disabled=true;
+            const before=historySnapshotKey();coachUsage(3,stage.presentation?.technique||null);markHintUsed();updateScoreFlags();focusCoachStage(stage,true);if(!Base._test?.applyVisibleMove?.(active)){current.hintFlow=null;showCoach(`<b>${tr('hintError')}</b>`);return}drawGameUi();const reasoning={...presenter.legacyReasoning(activeD,[]),humanProofPolicy:POLICY,humanProofKind:active.displayProof?.kind||'engine-proof',selectedMove:{target:copy(active.target),value:active.value}};const recorded=historyRecord({type:'COACH_APPLY',reasoning,coachStage:3,coachFlowVersion:8},before);if(recorded&&current===session&&session.diff==='expert'&&!session.training)attest.issue(session,h,node,before,reasoning);current.hintFlow=null;const title=stage.presentation?.explanation?.title||'',why=stage.presentation?.explanation?.why||'',action=stage.presentation?.explanation?.move||presenter.conclusionText(activeD);showCoach(`<span class="coach-progress">${activeStages.length+1}/${activeStages.length+1}</span>${title?`<b>${title}</b>`:''}${title&&why?'<br>':''}${why}${action?`<br><b>${tr('hintMove')} :</b> ${action}`:''}`);maybeAutoFinish();saveCurrent();haptic(12)
+
+      })
+    }
+    offers.set(flow,Object.freeze({bind,valid,patternShown(){
+      if(valid()&&root.QuadludCoachSession?.pattern(retained)&&rememberShown())saveCurrent()
+    }}));
+
+    coachUsage(1,stages[0]?.presentation?.technique||null);focusCoachStage(stages[0],false);showCoach(`<span class="coach-progress">1/${total}</span><b>${tr('where')} :</b> ${stages[0]?.presentation?.explanation?.where||presenter.presentation(activeDeduction).explanation?.where||''}`);saveCurrent();return
   };coherent.__quadludHumanProgressiveV4=true;tangoCoachHandleDeduction=coherent;return true
 }
 
@@ -154,5 +329,5 @@ function installEarly(){
   if(typeof document!=='undefined'){const run=()=>setTimeout(installLate,0);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()}return true
 }
 
-return Object.freeze({VERSION,POLICY,installEarly,installLate,chooseGloballySimplestPlan,proofStagesForDeduction:cognitiveProofStagesForDeduction,rawProofStagesForDeduction:proofStagesForDeduction,decorateProgressiveProof,_test:Object.freeze({playableDirectPlans,evaluatePlanHumanProof,compareHumanCandidate,chooseGloballySimplestPlan,proofStagesForDeduction:cognitiveProofStagesForDeduction,rawProofStagesForDeduction:proofStagesForDeduction,stageFocusDeduction,traceForAdvanced,concreteExplanation,moveKey,planStableKey})});
+return Object.freeze({VERSION,POLICY,installEarly,installLate,chooseGloballySimplestPlan,proofStagesForDeduction:cognitiveProofStagesForDeduction,rawProofStagesForDeduction:proofStagesForDeduction,decorateProgressiveProof,_test:Object.freeze({supportedRanking,playableDirectPlans,evaluatePlanHumanProof,compareHumanCandidate,chooseGloballySimplestPlan,proofStagesForDeduction:cognitiveProofStagesForDeduction,rawProofStagesForDeduction:proofStagesForDeduction,stageFocusDeduction,traceForAdvanced,concreteExplanation,moveKey,planStableKey})});
 });

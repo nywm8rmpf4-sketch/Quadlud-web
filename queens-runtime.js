@@ -700,15 +700,16 @@ function hintQ(){
   if(showVisibleErrorsBeforeHint())return;
   if(showExplorationContradictionBeforeHint())return;
   let token=++queenHintSearchToken;showHintNotice(tr('hintSearching'));
-  setTimeout(()=>{
+  const search=()=>{
     if(token!==queenHintSearchToken||!current||current.game!=='queens')return;
     try{
-      let result=queenCurrentLogicResult();
+      let result=queenCurrentLogicResult();if(globalThis.QuadludCoachExit?.stopLate())return;
       if(result.contradiction){queenShowLogicalContradiction(result.contradiction);return}
       if(!result.deduction){showHintNotice(`<b>${tr('noLogicalHint')}</b><br>${tr('qlNoDeduction')}`);return}
       queenCoachHandleDeduction(result.deduction)
-    }catch(err){console.error('Queens proof engine failed',err);showHintNotice(`<b>${tr('hintError')}</b>`)}
-  },0)
+    }catch(err){console.error('Queens proof engine failed',err);if(globalThis.QuadludCoachExit?.failure())return;showHintNotice(`<b>${tr('hintError')}</b>`)}
+  };
+  setTimeout(globalThis.QuadludCoachExit?.deferSearch(search)||search,0)
 }
 
 function queenLogicalComplete(){

@@ -35,16 +35,16 @@
     const games=Object.freeze(gameIds.filter(game=>manifest.getGame(game)?.daily!==false));
     function state(){return persistentData.daily.read()}
     function saveState(value){return persistentData.daily.write(value)}
-    function key(day,game){return `${day}:${game}`}
+    function key(day,game){return `${day}:${game==="tango"?"tango-g2":game}`}
     function record(day,game,currentState=state()){return currentState[key(day,game)]||null}
     function seedString(day,game){
       day=String(day||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!games.includes(game))return null;
-      return `${NAMESPACE}:s${SCHEMA}:g${GENERATOR}:${day}:${game}:${DIFFICULTY}`
+      return `${NAMESPACE}:s${SCHEMA}:g${game==="tango"?2:GENERATOR}:${day}:${game}:${DIFFICULTY}`
     }
     function buildCandidate(day,game){
       const seed=seedString(day,game);if(!seed)return null;
       return generation.withSeed(seed,()=>{
-        const candidate=generation.generateRegisteredCandidate(game,DIFFICULTY,{protocolGeneration:GENERATOR});
+        const candidate=game==="tango"?globalThis.QuadludTangoPrecomputedPoolRuntime.seeded(DIFFICULTY,generation.hash32(seed)):generation.generateRegisteredCandidate(game,DIFFICULTY,{protocolGeneration:GENERATOR});
         if(!generation.generatedCandidateCertified(game,DIFFICULTY,candidate))throw new Error(`Daily candidate is not certified Medium (${game})`);
         return candidate
       })

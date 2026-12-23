@@ -47,7 +47,75 @@
     return h===w?'carré':h>w?'vertical':'horizontal'
   }
 
+  // Only the live producer calls this hook. The summary never supplies proof.
+  function initialManual(s,{existing,node:n,parent:p},game,type,match){
+    const h=s.moveHistory,a=n.action,j=n.justification;
+    if(existing!==false||n.firstAssessment!==undefined||n.error||s.game!==game||
+       !s.attemptId||s.training||s.learning||s.challenge||s.daily||s.exploration?.active||
+       s.completed||s.statsClosed||s.hintUsed||s.walkthroughUsed||s.masteryPendingAid||
+       h.cursor!==n.id||h.nodes[n.id]!==n||h.nodes[n.parent]!==p||!p.children.includes(n.id)||
+       n.snapshot.game!==game||p.snapshot.game!==game||a.game!==game||a.type!==type||
+       !Array.isArray(a.changes)||!a.changes.length||j?.source!=='visible-state'||j.schema!==1||
+       !Number.isSafeInteger(j.at)||j.at<0||j.logicalStatus!==j.detail?.logicalStatus)return;
+    const {at,status,logicalStatus}=j,d=j.detail?.deduction;
+    if(status==='justified'&&logicalStatus==='proven'){
+      if(d?.schema!==2||d.game!==game||d.source!==game+'-inference-engine'||
+         typeof d.rule!=='string'||!d.rule.trim()||!Array.isArray(d.premises)||!d.premises.length||
+         !Array.isArray(d.conclusions)||!d.conclusions.length)return;
+    }else{
+      const limited=game==='queens'&&status==='unknown'&&j.detail?.reason==='budget-exhausted';
+      if((!limited&&status!=='unjustified')||logicalStatus!=='not-yet-proven'||d||j.detail.contradiction)return;
+    }
+    if(match(s,p.snapshot,n.snapshot,a,j.target,d))n.firstAssessment={at,status,logicalStatus};
+  }
+  const atCell=(x,r,c)=>Array.isArray(x)&&x.length===2&&x[0]===r&&x[1]===c;
+  function singleCycle(s,parent,child,a,target,d){
+    if(a.changes.length!==1)return false;
+    const {row:r,column:c,from,to}=a.changes[0];
+    return atCell(a.primaryTarget,r,c)&&atCell(target,r,c)&&from===0&&[1,2].includes(to)&&
+      parent.state[r]?.[c]===0&&child.state[r]?.[c]===to&&
+      (!d||d.conclusions.some(x=>x?.value===to&&atCell(x.cell,r,c)));
+  }
+  function paintedRectangle(s,parent,child,a,target,d){
+    const id=a.region,rect=a.rectangle,keys=['r0','r1','c0','c1'];
+    const matches=x=>keys.every(k=>Number.isInteger(rect?.[k])&&rect[k]>=0&&rect[k]<s.n&&x?.[k]===rect[k]);
+    if(!Number.isInteger(id)||!Array.isArray(target)||!matches(child.patchSelectedRects?.[id]))return false;
+    const {r0,r1,c0,c1}=rect,inside=(r,c)=>r>=r0&&r<=r1&&c>=c0&&c<=c1;
+    const pos=s.clues?.[id]?.pos;
+    if(!Array.isArray(pos)||!inside(...pos)||r1<r0||c1<c0)return false;
+    let i=0,k=0;
+    for(let r=0;r<s.n;r++)for(let c=0;c<s.n;c++){
+      const from=parent.paint[r]?.[c],to=child.paint[r]?.[c];
+      if(inside(r,c)){
+        if((from!==null&&from!==id)||to!==id||!atCell(target[i++],r,c))return false;
+      }else if(to!==(from===id?null:from))return false;
+      if(from!==to){
+        const ch=a.changes[k++];
+        if(ch?.row!==r||ch.column!==c||ch.from!==from||ch.to!==to)return false;
+      }
+    }
+    return i===target.length&&k===a.changes.length&&(!d||d.conclusions.some(x=>
+      x?.type==='SELECTED_RECT'&&x.clue===id&&matches(x.rectangle)));
+  }
   const queens=Object.freeze({
+    // Called synchronously between live evaluation and publication, never on read/restore.
+    prepareRepeatAudit(s,rec,beforeKey,j){
+      const {node:n,parent:p,normalized:a,history:h}=rec,q=n.qualification,d=j?.detail?.deduction;
+      if(q?.reason!=='budget-exhausted'||q.status!=='LEGAL_UNPROVED'||q.origin!=='player'||
+         !rec.existing||n.error||s.game!=='queens'||!s.attemptId||s.training||s.learning||
+         s.challenge||s.daily||s.exploration?.active||s.completed||s.statsClosed||
+         s.moveHistory!==h||h.cursor!==n.id||h.nodes[n.id]!==n||h.nodes[n.parent]!==p||
+         !p.children.includes(n.id)||n.action!==a||a.game!=='queens'||a.type!=='QUEEN_CYCLE'||
+         j?.schema!==1||j.status!=='justified'||j.source!=='visible-state'||
+         j.logicalStatus!=='proven'||j.detail?.logicalStatus!=='proven'||j.detail.contradiction||
+         d?.schema!==2||d.game!=='queens'||d.source!=='queens-inference-engine'||!d.rule||
+         !Array.isArray(d.premises)||!d.premises.length||!Array.isArray(d.conclusions)||
+         JSON.stringify(p.snapshot)!==beforeKey||JSON.stringify(s.state)!==JSON.stringify(n.snapshot.state)||
+         !singleCycle(s,p.snapshot,n.snapshot,a,j.target,d))return;
+      // Let the normal trust reader classify this occurrence. Keep firstAssessment intact.
+      delete n.qualification
+    },
+    recordFirstAssessment(s,rec){initialManual(s,rec,'queens','QUEEN_CYCLE',singleCycle)},
     createGeneratedSession(diff,g){if(!g)throw new Error('Invalid queens generated session input');return {...commonSession('queens',diff,g),n:g.n,reg:g.reg,sol:g.sol,state:Array.from({length:g.n},()=>Array(g.n).fill(0))}},
     snapshot(session){return {game:'queens',state:cloneGrid(session.state)}},
     applySnapshot(session,snapshot){if(snapshot?.game!=='queens')return false;session.state=cloneGrid(snapshot.state);return true},
@@ -82,9 +150,176 @@
     resetState(session){session.state=session.sol.map((row,r)=>row.map((v,c)=>session.empty.has(r*6+c)?0:v));return true},
     historyChanges(before,after){return matrixChanges(before,after,'state')},
     normalizeHistoryAction:singleCellAction('SET_DIGIT'),
+    // Descriptive only. Never restore authority or backfill an existing child.
+    recordFirstAssessment(s,{existing,node:n,parent:p}){
+      const a=n.action,j=n.justification,h=s.moveHistory;
+      if(existing!==false||n.firstAssessment!==undefined||!j||n.error||s.game!=='sudoku'||
+         !s.attemptId||s.training||s.learning||s.daily||s.challenge||s.exploration?.active||s.completed||
+         h.cursor!==n.id||h.nodes[n.id]!==n||h.nodes[n.parent]!==p||a.game!=='sudoku'||
+         a.type!=='SET_DIGIT'||a.changes?.length!==1||j.source!=='visible-state'||j.schema!==1)return;
+      const {row:r,column:c,from,to}=a.changes[0],{at,status,logicalStatus}=j;
+      if(from!==0||!Number.isInteger(to)||to<1||to>6||p.snapshot.state[r]?.[c]!==0||
+         n.snapshot.state[r]?.[c]!==to||j.target?.[0]!==r||j.target?.[1]!==c||
+         !Number.isSafeInteger(at)||at<0||logicalStatus!==j.detail?.logicalStatus)return;
+      if(status==='justified'&&logicalStatus==='proven'||
+         status==='unjustified'&&['not-yet-proven','incorrect'].includes(logicalStatus)||
+         status==='unknown'&&logicalStatus==='contradictory')
+        n.firstAssessment={at,status,logicalStatus};
+    },
     validateVictory(session){const solved=!!session&&session.game==='sudoku'&&solvedAgainstSolution(session);return Object.freeze({solved,reasonKey:solved?null:'sudokuIncomplete'})}
   });
+  // Only two lines through a previously blank cell. No search over grids.
+  // A mark can depend on earlier marks only along a fully proved live path.
+  const markReceipts=new WeakMap();
+  // One forward pass per read. No verdict survives a new read or navigation.
+  // The root and each edge are checked against the issuing session by matches.
+  function markPath(path,history,owner){
+    const results=[null];
+    let reason;
+    try{
+      if(path[0]?.id!=='h0'||path[0].parent!==null)reason='invalid-root';
+      for(let i=1;i<path.length&&!reason;i++){
+        const node=path[i],receipt=markReceipts.get(node);
+        if(i>100)reason='depth-limit';
+        else if(!receipt)reason='missing-receipt';
+        else if(receipt.parent!==path[i-1])reason='invalid-parent';
+        else if(!receipt.samePredecessor())reason='parent-replaced';
+        else if(!receipt.matches(history,owner))reason='invalid-edge';
+        if(reason){reason+=':'+node.id;break}
+        results.push({proof:receipt.proof});
+        if(receipt.proof.status!=='PROVED_LOGICAL')reason='unproved-parent:'+node.id
+      }
+    }catch(_){reason='incomplete-read'}
+    return {results,reason}
+  }
+  function markAssessment(node,history,owner){
+    const path=[node];
+    try{
+      while(path.at(-1)?.id!=='h0'){
+        if(path.length>100)return {reason:'depth-limit'};
+        const parent=markReceipts.get(path.at(-1))?.parent;
+        if(!parent)return {reason:'missing-receipt:'+path.at(-1)?.id};
+        path.push(parent)
+      }
+      const {results,reason}=markPath(path.reverse(),history,owner);
+      return results[path.length-1]||{reason:reason||'invalid-root'}
+    }catch(_){return {reason:'incomplete-read'}}
+  }
+  function markProof(node,history,owner){return markAssessment(node,history,owner).proof||null}
+  function markLine(L,axis,index,offset,clues,state){
+    const lines=L.placementStrings(state.length,clues,state);
+    if(!lines.length)return null;
+    const filled=lines.filter(bits=>bits[offset]==='1').length;
+    const value=filled===0?L.EMPTY:filled===lines.length?L.FILLED:L.UNKNOWN;
+    return Object.freeze({axis,index,offset,clues,state:Object.freeze(state),placements:Object.freeze(lines),value})
+  }
+  function prepareMark(session,transaction,before){
+    const L=nonogramLogic(),grid=session.puzzle,h=session.moveHistory,parent=h.nodes[h.cursor];
+    if(!parent||parent.id!==h.cursor||grid.rows>10||grid.cols>10)return;
+    const move=transaction.move,effect=move.effects[0],pair=nonogramCellFromId(effect?.target?.id);
+    if(!pair||![L.FILLED,L.EMPTY].includes(effect.state))return;
+    const [row,column]=pair,to=effect.state;
+    if(JSON.stringify(move)!==JSON.stringify(nonogramUserMove(row,column,to)))return;
+    const puzzle=L.validatePuzzle(grid),state=L.validateState(puzzle,before.state);
+    if(state[row]?.[column]!==L.UNKNOWN)return;
+    const gridKey=()=>JSON.stringify([grid.game,grid.rows,grid.cols,grid.rowClues,grid.colClues]);
+    const prior=JSON.stringify(before),identity=gridKey();
+    if(JSON.stringify(parent.snapshot)!==prior)return;
+    // No persisted verdict, skipped mark, correction or conditional assumption
+    // can serve as an established premise. Maximum 100 single-cell assertions.
+    const initial=h.nodes.h0;
+    if(initial?.id!=='h0'||initial.parent!==null||initial.snapshot.state.some(line=>line.some(Boolean)))return;
+    if(parent!==initial&&markProof(parent,h,session)?.status!=='PROVED_LOGICAL')return;
+    const horizontal=markLine(L,'row',row,column,puzzle.rowClues[row],state[row].slice());
+    const vertical=markLine(L,'column',column,row,puzzle.colClues[column],state.map(line=>line[column]));
+    if(!horizontal||!vertical||horizontal.value&&vertical.value&&horizontal.value!==vertical.value)return;
+    const forced=horizontal.value||vertical.value;
+    const status=!forced?'LEGAL_UNPROVED':forced===to?'PROVED_LOGICAL':'CONTRADICTORY';
+    const proof=Object.freeze({schema:1,source:'visible-state',status,row,column,to,parent:parent.id,
+      puzzle,state,lines:Object.freeze([horizontal,vertical])});
+    const expected=cloneGrid(state);expected[row][column]=to;
+    const after=JSON.stringify({game:before.game,state:expected});
+    const change=JSON.stringify([{row,column,from:L.UNKNOWN,to}]);
+    const predecessor=markReceipts.get(parent);
+    return (recorded,now)=>{
+      const node=recorded.node,action=node.action,id=node.id;
+      markReceipts.delete(node);
+      if(action.game!==session.game||action.type!=='LOGICAL_TRANSACTION'||action.transaction!==transaction)return;
+      const matches=(history,owner)=>
+        (!owner||owner===session)&&(!history||history===h)&&session.moveHistory===h&&session.puzzle===grid&&
+        h.nodes[id]===node&&node.id===id&&node.parent===proof.parent&&h.nodes[node.parent]===parent&&
+        parent.id===proof.parent&&markReceipts.get(parent)===predecessor&&
+        parent.children.includes(id)&&node.action===action&&action.type==='LOGICAL_TRANSACTION'&&
+        action.game===puzzle.game&&session.game===puzzle.game&&action.transaction===transaction&&
+        JSON.stringify(action.changes)===change&&JSON.stringify(node.snapshot)===after&&
+        JSON.stringify(parent.snapshot)===prior&&gridKey()===identity&&
+        (h.cursor!==id||JSON.stringify(session.state)===JSON.stringify(expected));
+      if(recorded.parent===parent&&h.cursor===id&&matches(h,session)){
+        markReceipts.set(node,{matches,proof,parent,samePredecessor:()=>markReceipts.get(parent)===predecessor});
+        // Publication time only. The live receipt remains the sole evidence.
+        if(recorded.existing===false&&node.firstAssessment===undefined&&session.attemptId&&
+           !session.training&&!session.learning&&!session.daily&&!session.challenge&&
+           !session.exploration?.active&&!session.completed){
+          const at=now();
+          if(Number.isSafeInteger(at)&&at>=0)node.firstAssessment={at,status:proof.status}
+        }
+      }
+    }
+  }
+  // Rebuild only the active, publicly verifiable prefix. No persisted permission.
+  function restoreGuidedEvidence(session){
+    try{
+      const h=session.moveHistory,path=[];
+      if(h.schema!==1||session.training||session.learning||session.completed)return;
+      let n=h.nodes[h.cursor];
+      while(n.id!=='h0'){
+        if(path.length>=100||h.nodes[n.id]!==n)return;
+        path.push(n);n=h.nodes[n.parent]
+      }
+      if(h.nodes.h0!==n||n.parent!==null||n.action.type!=='START'||n.snapshot.game!=='nonogram'||
+        JSON.stringify(n.snapshot.state)!==JSON.stringify(nonogramLogic().createState(session.puzzle)))return;
+      for(const child of path.reverse()){
+        if(!verifyGuided(session,h,n,child))break;
+        n=child
+      }
+    }catch(_){return}
+  }
+  function recordGuidedEvidence(session,rec){
+    const {node,parent,history:h}=rec;
+    if(rec.changed&&h===session.moveHistory&&h.cursor===node.id)verifyGuided(session,h,parent,node)
+  }
+  function verifyGuided(session,h,parent,node){
+    markReceipts.delete(node);
+    try{
+      const L=nonogramLogic(),a=node.action,r=a.reasoning,grid=session.puzzle,id=node.id;
+      if(node.error||
+          a.game!=='nonogram'||a.type!=='COACH_APPLY'||a.coachFlowVersion!==1||a.coachStage!==4||
+          r.schema!==2||r.game!==a.game||r.source!=='nonogram-logic-engine'||r.action.type!=='APPLY_LOGICAL_MOVE'||
+          grid.rows>10||grid.cols>10)return;
+      const puzzle=L.validatePuzzle(grid),from=parent.snapshot,m=r.action.move,{axis,index}=m.evidence.line;
+      const exact=L.analyzeGridLine(puzzle,from.state,axis,index).deduction?.move;
+      const j=JSON.stringify;
+      if(!exact||j(exact)!==j(m)||r.technique!==exact.techniqueId||r.rank!==exact.rank||
+          exact.targets[0].id!==L.cellId(r.target.row,r.target.column))return;
+      const after={game:'nonogram',state:L.applyLogicalMove(puzzle,from.state,exact)};
+      const changes=matrixChanges(from,after,'state');
+      if(!changes.length||j(changes)!==j(a.changes))return;
+      const prior=j(from),next=j(after),key=j(puzzle),action=j(a),previous=markReceipts.get(parent);
+      const matches=(history,owner)=>(!owner||owner===session)&&(!history||history===h)&&
+        session.moveHistory===h&&session.puzzle===grid&&session.game==='nonogram'&&j(L.validatePuzzle(grid))===key&&
+        h.nodes[id]===node&&node.id===id&&node.parent===parent.id&&h.nodes[node.parent]===parent&&
+        parent.children.includes(id)&&node.action===a&&!node.error&&j(a)===action&&
+        j(parent.snapshot)===prior&&j(node.snapshot)===next&&(h.cursor!==id||j(session.state)===j(after.state));
+      if(!matches(h,session))return;
+      markReceipts.set(node,{parent,matches,samePredecessor:()=>markReceipts.get(parent)===previous,
+        proof:Object.freeze({schema:1,source:'visible-state',status:'PROVED_LOGICAL',origin:'guided',parent:parent.id,move:exact})});
+      return true
+    }catch(_){return}
+  }
   const nonogram=Object.freeze({
+    recordGuidedEvidence,restoreGuidedEvidence,
+    prepareTransactionEvidence:prepareMark,transactionEvidence:markProof,
+    transactionAssessment:markAssessment,transactionPathAssessments:markPath,
     createGeneratedSession(diff,g){
       if(!g||g.game!=='nonogram'||!g.puzzle)throw new Error('Invalid nonogram generated session input');
       const L=nonogramLogic(),p=L.validatePuzzle(g.puzzle);
@@ -138,6 +373,7 @@
     createCellMove:nonogramUserMove
   });
   const patches=Object.freeze({
+    recordFirstAssessment(s,rec){initialManual(s,rec,'patches','PATCH_RECTANGLE',paintedRectangle)},
     createGeneratedSession(diff,g){if(!g)throw new Error('Invalid patches generated session input');return {...commonSession('patches',diff,g),n:g.n,reg:g.reg,ids:g.ids,cellsBy:g.cellsBy,clues:g.clues,paint:Array.from({length:g.n},()=>Array(g.n).fill(null)),patchSelectedRects:{},patchLogicEvidence:emptyPatchEvidence(),pal:[...PATCH_PALETTE],active:g.ids[0]}},
     snapshot(session){return {game:'patches',paint:cloneGrid(session.paint),patchSelectedRects:cloneJson(session.patchSelectedRects||{}),patchLogicEvidence:cloneJson(session.patchLogicEvidence||emptyPatchEvidence())}},
     applySnapshot(session,snapshot){if(snapshot?.game!=='patches')return false;session.paint=cloneGrid(snapshot.paint);session.patchSelectedRects=cloneJson(snapshot.patchSelectedRects||{});session.patchLogicEvidence=cloneJson(snapshot.patchLogicEvidence||emptyPatchEvidence());return true},

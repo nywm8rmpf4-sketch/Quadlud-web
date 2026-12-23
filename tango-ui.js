@@ -91,8 +91,8 @@
       return true
     }
 
-    function cycleCell(r,c){
-      const current=getCurrent(),prev=current.state[r][c],next=(prev+2)%3-1;
+    function cycleCell(r,c,direct=false){
+      const current=getCurrent(),prev=current.state[r][c],next=direct?1:(prev+2)%3-1;
       current.tangoPendingCell=null;current.tangoDerivedRelations=[];
       if(prev===1&&next===-1)markBacktrack();
       current.state[r][c]=next;
@@ -130,10 +130,17 @@
       const coordinateBoard=GridCoordinates.markup(6,6,{className:'board-wrap grid-coordinate-wrap tango-coordinate-wrap',columnClass:'tango-column-coordinates',rowClass:'tango-row-coordinates',boardHtml});
       shell(gameLabel('tango'),`6×6 · ${tr('generated')}`,session.diff,coordinateBoard,gameRules('tango'));
       const board=query('#tboard');
+      function activate(r,c){
+        const cycle=touchSave(()=>cycleCell(r,c));
+        return ()=>{
+          if(session!==getCurrent()||!board.isConnected||isPaused())return;
+          return cycle()
+        }
+      }
       for(let r=0;r<6;r++)for(let c=0;c<6;c++){
         const cell=document.createElement('div');
         cell.className='cell'+(session.givens.has(r*6+c)?' fixed':'');cell.dataset.r=r;cell.dataset.c=c;
-        if(!session.givens.has(r*6+c))cell.onclick=touchSave(()=>cycleCell(r,c));
+        if(!session.givens.has(r*6+c))cell.onclick=activate(r,c);
         board.appendChild(cell)
       }
       a11ySetupGrid(board,6,6,{activate:cell=>{if(!cell.classList.contains('fixed'))cell.click()}});

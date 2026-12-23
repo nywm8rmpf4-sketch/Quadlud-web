@@ -99,12 +99,17 @@
       const now=typeof applyOptions.now==='function'?applyOptions.now:Date.now;
       history.ensureHistory(current,false,now);
       const before=history.puzzleSnapshot(current),beforeKey=JSON.stringify(before),historyBefore=clone(current.moveHistory);
+      // Optional, synchronous proof over the detached parent. Failure to
+      // establish evidence must never discard or duplicate a player's move.
+      let bind;
+      try{bind=lifecycle.prepareTransactionEvidence?.(current,transaction,deepFreeze(before))}catch(_){}
       try{
         const result=lifecycle.applyLogicalMove(current,transaction.move);
         const after=history.puzzleSnapshot(current);
         if(JSON.stringify(after)===beforeKey)throw new Error('LogicalTransaction produced no visible state change');
         const recorded=history.recordHistory(current,{type:'LOGICAL_TRANSACTION',transaction},beforeKey,now);
         if(!recorded?.changed)throw new Error('LogicalTransaction did not create one history entry');
+        try{bind?.(recorded,now)}catch(_){}
         return Object.freeze({transaction,recorded,result})
       }catch(error){
         try{history.applyPuzzleSnapshot(current,before)}catch(_){/* keep original error */}

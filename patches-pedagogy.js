@@ -8,7 +8,68 @@ const RUNTIME_DEPENDENCIES=Object.freeze(["applyUnjustifiedHighlights","hintP","
 function dependencyNames(){return RUNTIME_DEPENDENCIES}
 const TRAINING_FIXTURES=Object.freeze({"P_CONTRADICTION_R1":{"game":"patches","diff":"hard","n":7,"reg":[[9,9,9,9,9,9,9],[8,8,8,8,8,8,8],[5,5,5,5,5,6,7],[5,5,5,5,5,4,7],[3,3,3,3,3,3,3],[1,1,1,1,2,2,0],[1,1,1,1,2,2,0]],"ids":[0,1,2,3,4,5,6,7,8,9],"cellsBy":{"0":[[5,6],[6,6]],"1":[[5,0],[5,1],[5,2],[5,3],[6,0],[6,1],[6,2],[6,3]],"2":[[5,4],[5,5],[6,4],[6,5]],"3":[[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6]],"4":[[3,5]],"5":[[2,0],[2,1],[2,2],[2,3],[2,4],[3,0],[3,1],[3,2],[3,3],[3,4]],"6":[[2,5]],"7":[[2,6],[3,6]],"8":[[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]],"9":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6]]},"clues":{"0":{"pos":[6,6],"size":2,"shape":"vertical","mode":"size"},"1":{"pos":[5,3],"size":8,"shape":"horizontal","mode":"size"},"2":{"pos":[5,5],"size":4,"shape":"carré","mode":"shape"},"3":{"pos":[4,4],"size":7,"shape":"horizontal","mode":"shape"},"4":{"pos":[3,5],"size":1,"shape":"carré","mode":"size"},"5":{"pos":[2,0],"size":10,"shape":"horizontal","mode":"size"},"6":{"pos":[2,5],"size":1,"shape":"carré","mode":"none"},"7":{"pos":[2,6],"size":2,"shape":"vertical","mode":"size"},"8":{"pos":[1,2],"size":7,"shape":"horizontal","mode":"size"},"9":{"pos":[0,4],"size":7,"shape":"horizontal","mode":"none"}},"pal":["#f3c6a8","#b9d9c1","#c6d4ed","#e2c3df","#f0dc9d","#c7e0e3","#d5ceb8","#d4e3b4","#edbfc1","#c8c4e8","#e5d0a4","#b7d7d1"],"active":0,"paint":[[9,9,9,9,9,9,9],[8,8,8,8,8,8,8],[null,5,null,null,null,null,7],[5,5,null,null,null,4,7],[null,null,null,null,null,null,null],[null,null,1,null,null,null,null],[null,null,1,1,null,null,null]],"patchSelectedRects":{"4":{"r0":3,"r1":3,"c0":5,"c1":5},"7":{"r0":2,"r1":3,"c0":6,"c1":6},"8":{"r0":1,"r1":1,"c0":0,"c1":6},"9":{"r0":0,"r1":0,"c0":0,"c1":6}},"sol":null,"difficultyProfile":{"schema":1,"ratingVersion":1,"game":"patches","status":"solved","difficulty":"hard","minimumRequiredTier":2,"limitingTechniqueLevel":2,"limitingRules":["NO_SUPPORT_CELL"],"totalLogicalSteps":29,"deductionsByRule":{"CELL_LOCKED_TO_CLUE":3,"CELL_SINGLETON":5,"CLUE_SINGLETON":5,"COMMON_COVERAGE":3,"NO_SUPPORT_CELL":12,"RECTANGULAR_CLOSURE":1},"limitingTierStepCount":12,"initialAvailableMoves":26,"minAvailableMoves":3,"bottleneckCount":1,"maxProofDepth":18,"budgetHit":false,"structure":{"n":7,"clueCount":10,"clueModes":{"both":0,"size":6,"shape":2,"none":2}},"fingerprint":"qfp1-57b09c48a8125ee0bb0091b98f7a6520"},"generationStats":{"generatorVersion":1,"targetDifficulty":"hard","strategy":"certified-template-transform","sizeHeuristic":7,"rectangleRange":[10,12],"attempts":1,"randomAttempts":0,"templateAttempts":1,"rejected":{"structure":0,"uniqueness":0,"ratingMismatch":0,"budgetExhausted":0,"invalid":0},"fallbackUsed":false,"fingerprint":"qfp1-57b09c48a8125ee0bb0091b98f7a6520","minimumRequiredTier":2,"totalLogicalSteps":29,"n":7,"clueCount":10,"clueModes":{"both":0,"size":6,"shape":2,"none":2}},"generated":true,"unique":true,"completed":false},"P_CONTRADICTION_R2":{"game":"patches","diff":"hard","n":7,"reg":[[0,0,0,0,1,1,2],[0,0,0,0,1,1,2],[3,3,3,3,3,3,3],[4,4,4,4,4,5,7],[4,4,4,4,4,6,7],[8,8,8,8,8,8,8],[9,9,9,9,9,9,9]],"ids":[0,1,2,3,4,5,6,7,8,9],"cellsBy":{"0":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[1,2],[1,3]],"1":[[0,4],[0,5],[1,4],[1,5]],"2":[[0,6],[1,6]],"3":[[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6]],"4":[[3,0],[3,1],[3,2],[3,3],[3,4],[4,0],[4,1],[4,2],[4,3],[4,4]],"5":[[3,5]],"6":[[4,5]],"7":[[3,6],[4,6]],"8":[[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6]],"9":[[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]]},"clues":{"0":{"pos":[1,3],"size":8,"shape":"horizontal","mode":"size"},"1":{"pos":[1,5],"size":4,"shape":"carré","mode":"shape"},"2":{"pos":[0,6],"size":2,"shape":"vertical","mode":"size"},"3":{"pos":[2,4],"size":7,"shape":"horizontal","mode":"shape"},"4":{"pos":[4,0],"size":10,"shape":"horizontal","mode":"size"},"5":{"pos":[3,5],"size":1,"shape":"carré","mode":"size"},"6":{"pos":[4,5],"size":1,"shape":"carré","mode":"none"},"7":{"pos":[4,6],"size":2,"shape":"vertical","mode":"size"},"8":{"pos":[5,2],"size":7,"shape":"horizontal","mode":"size"},"9":{"pos":[6,4],"size":7,"shape":"horizontal","mode":"none"}},"pal":["#f3c6a8","#b9d9c1","#c6d4ed","#e2c3df","#f0dc9d","#c7e0e3","#d5ceb8","#d4e3b4","#edbfc1","#c8c4e8","#e5d0a4","#b7d7d1"],"active":0,"paint":[[null,null,null,0,null,null,null],[null,0,null,null,null,1,null],[null,null,null,null,3,null,null],[null,4,4,null,null,null,null],[null,4,null,null,4,null,7],[null,8,8,8,8,8,8],[null,9,9,9,null,9,9]],"generated":true,"unique":true,"completed":false}});
 function trainingFixture(id){const value=TRAINING_FIXTURES[String(id||'')];return value==null?null:JSON.parse(JSON.stringify(value))}
+function orientationDetail(language,cell,height,width){
+  const catalog=root.QuadludI18nCatalog,source=root.QuadludPatchesI18n?.translations;
+  if(typeof language!=='string'||!catalog?.SUPPORTED_LANGS?.includes(language)||
+     !catalog.RTL_LANGS?.has||!source||!Object.hasOwn(source,language))return null;
+  const key='plHorizontalConflict',row=catalog.getGameResources?.('patches')?.translations?.[language];
+  const text=row&&Object.hasOwn(row,key)&&row[key],pair='{height} × {width}';
+  if(typeof text!=='string'||!text.includes(pair)||text!==source[language]?.[key]||
+     /[<>&{}\u202a-\u202e\u2066-\u2069]/.test(text.replace(/\{(cell|width|height)\}/g,''))||
+     (text.match(/\{[a-z]+\}/g)||[]).sort().join(',')!=='{cell},{height},{width}')return null;
+  const token=x=>catalog.RTL_LANGS.has(language)?'\u2066'+x+'\u2069':x;
+  return text.replace('{cell}',token(cell)).replace(pair,token(height+' × '+width));
+}
+function directRootConflict(initial,played,_empty,edge,language){
+  const {action:a,n,clues}=edge||{},id=a?.region,box=a?.rectangle;
+  if(initial?.game!=='patches'||played?.game!=='patches'||a?.game!=='patches'||
+     a.type!=='PATCH_RECTANGLE'||!Number.isFinite(a.at)||!Number.isInteger(id)||id<0||
+     !Number.isInteger(n)||n<1||n>26||!Array.isArray(clues)||!clues.length||clues.length>n*n||
+     !Array.isArray(a.changes)||!box)return null;
+  const {r0,c0,r1,c1}=box,inside=i=>Number.isInteger(i)&&i>=0&&i<n;
+  if(![r0,c0,r1,c1].every(inside)||r0>r1||c0>c1)return null;
+  const h=r1-r0+1,w=c1-c0+1,contains=(r,c)=>r0<=r&&r<=r1&&c0<=c&&c<=c1;
+  if(a.changes.length!==h*w)return null;
+  const occupied=new Set(),ids=new Set();
+  let clue;
+  for(const item of clues){
+    if(!Number.isInteger(item?.id)||item.id<0||ids.has(item.id)||!Array.isArray(item.pos)||item.pos.length!==2)return null;
+    const [r,c]=item.pos;
+    if(!inside(r)||!inside(c)||occupied.has(r*n+c))return null;
+    ids.add(item.id);occupied.add(r*n+c);
+    if(contains(r,c)){
+      if(item.id!==id||clue)return null;
+      clue=item;
+    }
+  }
+  if(clue?.mode!=='shape'||clue.shape!=='horizontal'||h<=w)return null;
+  for(const [state,count] of [[initial,0],[played,1]]){
+    const selected=state.patchSelectedRects,e=state.patchLogicEvidence;
+    if(!selected||Array.isArray(selected)||typeof selected!=='object'||Object.keys(selected).length!==count||
+       e?.schema!==1||!['owners','notOwners','selected','eliminated'].every(k=>Array.isArray(e[k])&&!e[k].length)||
+       !Array.isArray(state.paint)||state.paint.length!==n)return null;
+  }
+  const selection=played.patchSelectedRects;
+  if(!Object.hasOwn(selection,id)||!['r0','c0','r1','c1'].every(k=>selection[id]?.[k]===box[k]))return null;
+  const cells=[];
+  for(let r=0;r<n;r++){
+    const before=initial.paint[r],after=played.paint[r];
+    if(!Array.isArray(before)||before.length!==n||!Array.isArray(after)||after.length!==n)return null;
+    for(let c=0;c<n;c++){
+      const hit=contains(r,c);
+      if(before[c]!==null||after[c]!== (hit?id:null))return null;
+      if(hit){
+        const change=a.changes[cells.length];
+        if(change?.row!==r||change.column!==c||change.from!==null||change.to!==id)return null;
+        cells.push([r,c]);
+      }
+    }
+  }
+  const detail=orientationDetail(language,String.fromCharCode(65+clue.pos[0])+(clue.pos[1]+1),h,w);
+  return {rule:'P_SHAPE',source:'visible-state',region:id,cells,target:clue.pos,detail,at:a.at};
+}
 function createAdapter(d={}){const common=d.common||{},runtime=d.runtime||{},services=Object.freeze({...common,...runtime,gameUi:d.gameUi}),need=n=>{let fn=services[n];if(typeof fn!=='function')throw new TypeError(`Rectangles pedagogy dependency missing: ${n}`);return fn},clone=x=>need('cloneGrid')(x),copy=x=>JSON.parse(JSON.stringify(x)),walkthroughSnapshot=c=>({paint:clone(c.paint),patchSelectedRects:copy(c.patchSelectedRects||{}),patchLogicEvidence:copy(c.patchLogicEvidence||need('patchEmptyEvidence')())});return Object.freeze({
+ audit:Object.freeze({directRootConflict}),
  visibleErrors:()=>need('patchVisibleErrors')(),errorFromAction:a=>need('patchErrorFromAction')(a),errorRuleTitle:e=>{if(!e)return '';if(e.rule==='P_TWO_CLUES')return need('tr')('patchTwo');if(e.rule==='P_SIZE')return need('tr')('patchSize');if(e.rule==='P_SHAPE')return need('tr')('patchShape');if(e.rule==='P_OVERLAP')return need('tr')('errorOverlap');if(e.rule==='P_CLUE')return need('tr')('patchEach');if(e.rule==='P_NO_COVER')return need('tr')('patchAll');if(e.rule==='P_NO_CANDIDATE')return need('tr')('patchEach');if(e.rule==='P_OWNER_CONFLICT'||e.rule==='P_LOGIC_CONTRADICTION')return need('tr')('errorConflict');return need('tr')('errorRule')},errorDetailedMessage:e=>{if(!e)return '';let L=need('lang')();if(L==='fr'){if(e.rule==='P_TWO_CLUES')return `Le rectangle de la zone ${e.region+1} contient l’indice d’une autre zone.`;if(e.rule==='P_SIZE')return `Le rectangle de la zone ${e.region+1} est déjà trop grand pour respecter son indice de taille.`;if(e.rule==='P_SHAPE')return `La forme actuelle de la zone ${e.region+1} ne peut plus respecter son indice de forme.`;if(e.rule==='P_CLUE')return `Un rectangle doit contenir exactement un indice de zone.`;if(e.rule==='P_OVERLAP')return `Ce rectangle chevauche une zone déjà attribuée.`}if(L==='en'){if(e.rule==='P_TWO_CLUES')return `Region ${e.region+1}'s rectangle contains another region's clue.`;if(e.rule==='P_SIZE')return `Region ${e.region+1}'s rectangle is already too large to satisfy its size clue.`;if(e.rule==='P_SHAPE')return `Region ${e.region+1}'s current shape can no longer satisfy its shape clue.`;if(e.rule==='P_CLUE')return `A rectangle must contain exactly one region clue.`;if(e.rule==='P_OVERLAP')return `This rectangle overlaps an already assigned region.`}return need('tr')('errorConflict')},masteryActionEligible:a=>a?.type!=='PATCH_REMOVE',auditActionEligible:a=>a?.type!=='PATCH_REMOVE',auditAllowsNoPrimaryChange:a=>a?.type==='PATCH_RECTANGLE',historyActionText:a=>a?.type==='PATCH_RECTANGLE'?`${need('tr')('gamePatches')} · ${need('tr')('zone')} ${(a.region??0)+1}`:'',genericHintFallbackAllowed:()=>true,auditNeutralValue:()=>null,auditConstructiveValue:v=>v!=null,auditMoveText:r=>`${(need('lang')()==='fr'?`zone ${Number(r.action?.value)+1}`:`region ${Number(r.action?.value)+1}`)} · ${need('cellName')(r.target.row,r.target.column)}`,historyChangeText:ch=>`${(need('lang')()==='fr'?`zone ${Number(ch.to)+1}`:`region ${Number(ch.to)+1}`)} · ${need('cellName')(ch.row,ch.column)}`,canAcceptHypothesis:()=>true,suppressUnjustifiedAfterComplete:c=>!!c?.completed,
  firstKnownLogicalMove:()=>{let p=need('patchesLogicSession')(),r=p.nextDeduction();return r.deduction?need('patchesReasoningPresenter')().legacyReasoning(r.deduction):null},justifyMove:({change,action,beforeKey})=>action?.type==='PATCH_RECTANGLE'?need('withAuditSnapshot')(beforeKey,()=>need('patchRectangleJustification')(action)):need('justifyPatchCellAt')(change.row,change.column,change.to),explorationContradiction:()=>{try{let w=need('patchesLogicSession')().diagnoseBasic();return w?{bad:true,kind:'logic',html:need('patchesReasoningPresenter')().contradictionText(w)}:null}catch(_){return {bad:true,kind:'logic',html:need('tr')('hintError')}}},
  masteryDirectHint:()=>need('patchVisibleHintFromEngine')(),learningMoveText:h=>need('lang')()==='fr'?`Attribue la case ligne ${h.r+1}, colonne ${h.c+1} à la zone ${h.id+1}.`:`Assign row ${h.r+1}, column ${h.c+1} to region ${h.id+1}.`,applyLearningMove:h=>{let c=need('getCurrent')();c.paint[h.r][h.c]=h.id;need('drawGameUi')();return true},trainingHintForTechnique:({id})=>need('patchTrainingHintFromEngine')(id),trainingRandomProgress:({p})=>{let c=need('getCurrent')();c.paint=Array.from({length:c.n},()=>Array(c.n).fill(null));c.patchSelectedRects={};c.patchLogicEvidence=need('patchEmptyEvidence')();for(let r=0;r<c.n;r++)for(let col=0;col<c.n;col++)if(Math.random()<p)c.paint[r][col]=c.reg[r][col]},prepareTrainingBase:diff=>need('trainingSetPatchBase')(need('patchesCandidate')(diff),diff),buildDirectTraining:(id,deadline)=>need('trainingBuildPatchDirect')(id,deadline),trainingTargetStillCorrect:h=>need('getCurrent')().paint[h.r][h.c]===h.id,trainingCoachText:h=>need('lang')()==='fr'?`Attribue la case ligne ${h.r+1}, colonne ${h.c+1} à la zone ${h.id+1}.`:`Assign row ${h.r+1}, column ${h.c+1} to region ${h.id+1}.`,trainingRevealLabel:()=>need('tr')('patchRevealed'),applyTrainingMove:h=>{let c=need('getCurrent')();c.paint[h.r][h.c]=h.id;need('drawGameUi')();return true},coachAction:h=>({type:'ASSIGN_REGION',value:h.id}),

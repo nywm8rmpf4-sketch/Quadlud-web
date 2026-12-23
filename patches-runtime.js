@@ -162,8 +162,8 @@ function patchReason(r,c,id,cl){
 
 function hintP(){
   if(current?.training)return trainingCoach();if(paused)return;if(showVisibleErrorsBeforeHint())return;if(showExplorationContradictionBeforeHint())return;
-  if(!patchesLogicAvailable()){showHintNotice(tr('hintError'));return}
-  let result;try{result=patchCurrentLogicResult()}catch(_){showHintNotice(tr('hintError'));return}
+  if(!patchesLogicAvailable()){if(globalThis.QuadludCoachExit?.failure())return;showHintNotice(tr('hintError'));return}
+  let result;try{result=patchCurrentLogicResult();if(globalThis.QuadludCoachExit?.stopLate())return;}catch(_){if(globalThis.QuadludCoachExit?.failure())return;showHintNotice(tr('hintError'));return}
   if(result.contradiction){current.hintFlow=null;clearHintFocus();showHintNotice(`<b>⚠ ${tr('errorDetected')}</b><br>${patchesReasoningPresenter().contradictionText(result.contradiction)}`);return}
   if(!result.deduction){current.hintFlow=null;clearHintFocus();showHintNotice(tr('plNoDeduction'));return}
   patchCoachHandleDeduction(result.deduction)

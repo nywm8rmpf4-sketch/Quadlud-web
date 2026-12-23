@@ -127,9 +127,38 @@ class Session{
       for(let i=0;i<this.n;i++)for(let j=i+1;j<this.n;j++){if(this.relationBetween(cells[i],cells[j]))continue;let pars=new Set(domains.map(d=>d[i]^d[j]));if(pars.size===1)conclusions.push({type:'RELATION',a:cells[i],b:cells[j],parity:[...pars][0]})}
       if(!conclusions.length)continue;let focusRelations=conclusions.filter(c=>c.type==='RELATION').map(c=>({a:c.a,b:c.b,parity:c.parity,relation:relationName(c.parity)}));out.push(this.makeDeduction('LINE_DOMAIN_SUPPORT',2,ps,cells,focusRelations,[unitRef(family,id)],conclusions,{family,id,quota:this.quota,domainCount:domains.length,domains:domains.slice(0,12)},60,28))}return out.sort(deductionComparator)
   }
-  relationPropagationDeductions(){
-    let out=[];for(let r=0;r<this.n;r++)for(let c=0;c<this.n;c++){let source=[r,c],vf=this.valueFact(source);if(!vf)continue;for(let rr=0;rr<this.n;rr++)for(let cc=0;cc<this.n;cc++){let target=[rr,cc];if(this.valueAt(target)!==VALUE_EMPTY||sameCell(source,target))continue;let rel=this.relationBetween(source,target);if(!rel)continue;let value=vf.value^rel.parity,ps=[this.factPremise(vf),this.relationPremise(rel)],focusRelations=[{a:source.slice(),b:target.slice(),parity:rel.parity,relation:relationName(rel.parity)}];out.push(this.makeDeduction('RELATION_PROPAGATION',0,ps,[source,target],focusRelations,[],[{type:'VALUE',cell:target,value}],{source:source.slice(),target:target.slice(),sourceValue:vf.value,parity:rel.parity,relation:relationName(rel.parity)},0,5,true))}}
-    return out.sort(deductionComparator)
+  propagationProof({source,target,vf,rel,value}){
+    const ps=[this.factPremise(vf),this.relationPremise(rel)];
+    const focusRelations=[{a:source.slice(),b:target.slice(),parity:rel.parity,relation:relationName(rel.parity)}];
+    return this.makeDeduction('RELATION_PROPAGATION',0,ps,[source,target],focusRelations,[],
+      [{type:'VALUE',cell:target,value}],
+      {source:source.slice(),target:target.slice(),sourceValue:vf.value,parity:rel.parity,relation:relationName(rel.parity)},0,5,true);
+  }
+  propagationCandidates(firstOnly){
+    const out=[];
+    for(let r=0;r<this.n;r++)for(let c=0;c<this.n;c++){
+      const source=[r,c],vf=this.valueFact(source);
+      if(!vf)continue;
+      for(let rr=0;rr<this.n;rr++)for(let cc=0;cc<this.n;cc++){
+        const target=[rr,cc];
+        if(this.valueAt(target)!==VALUE_EMPTY||sameCell(source,target))continue;
+        const rel=this.relationBetween(source,target);
+        if(!rel)continue;
+        const value=vf.value^rel.parity;
+        // The only premises are vf and rel. Match makeDeduction's rank,
+        // signature and tie order. Never keep references across a mutation.
+        if(firstOnly)out.push({source,target,vf,rel,value,
+          rank:Math.max(Number(vf.rank)||0,Number(rel.rank)||0)+RULE_COST.RELATION_PROPAGATION,
+          techniqueLevel:0,priority:0,clarity:5,signature:'RELATION_PROPAGATION|'+cellKey(target)+'='+value});
+        else out.push(this.propagationProof({source,target,vf,rel,value}));
+      }
+    }
+    return out.sort(deductionComparator);
+  }
+  relationPropagationDeductions(){return this.propagationCandidates(false)}
+  firstPropagation(){
+    const first=this.propagationCandidates(true)[0];
+    return first&&this.propagationProof(first);
   }
   closureRelationDeductions(before){
     let out=[];for(const [k,rel] of this.relationClosure){if(before.has(k))continue;let ps=[];for(const step of rel.path||[]){let f=this.relationFacts.get(pairKey(step.a,step.b,this.n));if(f)ps.push(this.relationPremise(f))}if(ps.length<2)continue;out.push(this.makeDeduction('RELATION_CLOSURE',0,ps,[rel.a,rel.b],[{a:rel.a,b:rel.b,parity:rel.parity,relation:relationName(rel.parity)}],[],[{type:'RELATION',a:rel.a,b:rel.b,parity:rel.parity}],{path:copy(rel.path||[])},0,0,true))}return out
@@ -142,7 +171,7 @@ class Session{
       else if(c.type==='RELATION'){let old=this.relationBetween(c.a,c.b);if(old&&old.parity===c.parity&&old.rank<=applied.rank)continue;let f=this.addBaseRelation(c.a,c.b,c.parity,{rank:applied.rank,deductionId:applied.id,dependencies:[applied.id],source:'derived'});if(f){changed=true;relationChanged=true}}
     }
     if(!changed)return {deduction:null,automatic:[]};this.appliedDeductions.push(applied);let automatic=[];if(relationChanged){this.rebuildRelationClosure();automatic=this.closureRelationDeductions(beforeRelations).map(d=>{let a=copy(d);a.id='D'+(++this.dedSeq);this.appliedDeductions.push(a);return a})}
-    if(options.close!==false){let guard=0;while(guard++<this.n*this.n*2){let bad=this.diagnose();if(bad)break;let next=this.relationPropagationDeductions().find(x=>x.conclusions.some(c=>c.type==='VALUE'&&this.valueAt(c.cell)===VALUE_EMPTY));if(!next)break;let a=copy(next);a.id='D'+(++this.dedSeq);a.rank=next.rank;for(const c of a.conclusions)c.rank=a.rank;let c=a.conclusions[0],f=this.addValue(c.cell,c.value,{rank:a.rank,deductionId:a.id,source:'relation-propagation'});if(!f)break;this.appliedDeductions.push(a);automatic.push(a)}}
+    if(options.close!==false){let guard=0;while(guard++<this.n*this.n*2){let bad=this.diagnose();if(bad)break;let next=this.firstPropagation();if(!next)break;let a=copy(next);a.id='D'+(++this.dedSeq);a.rank=next.rank;for(const c of a.conclusions)c.rank=a.rank;let c=a.conclusions[0],f=this.addValue(c.cell,c.value,{rank:a.rank,deductionId:a.id,source:'relation-propagation'});if(!f)break;this.appliedDeductions.push(a);automatic.push(a)}}
     return {deduction:applied,automatic}
   }
   assume(cell,value){if(this.valueAt(cell)!==VALUE_EMPTY)return false;let f=this.addValue(cell,value,{rank:0,source:'assumption',hypothesis:true});return !!f}
@@ -162,7 +191,7 @@ class Session{
   directDeductions(){return [].concat(this.relationPropagationDeductions(),this.findTripleConstraint(),this.findBalanceQuota(),this.findBalanceRelation(),this.findRelationBalance(),this.findRelationBalanceComponent(),this.findLineDomainSupport()).sort(deductionComparator)}
   bestDirect(){return this.directDeductions()[0]||null}
   directProofFor(cell,value){let matches=[];for(const d of this.directDeductions())for(const c of d.conclusions||[])if(c.type==='VALUE'&&sameCell(c.cell,cell)&&c.value===value)matches.push(d);return matches.sort(deductionComparator)[0]||null}
-  closeCost0(trace=[]){let guard=0;while(guard++<this.n*this.n*2){let bad=this.diagnose();if(bad)return bad;let d=this.relationPropagationDeductions()[0];if(!d)return null;let a=this.applyDeduction(d);if(!a.deduction)break;trace.push(a.deduction,...a.automatic)}return this.diagnose()}
+  closeCost0(trace=[]){let guard=0;while(guard++<this.n*this.n*2){let bad=this.diagnose();if(bad)return bad;let d=this.firstPropagation();if(!d)return null;let a=this.applyDeduction(d);if(!a.deduction)break;trace.push(a.deduction,...a.automatic)}return this.diagnose()}
   hypothesisResult(cell,value,maxSteps=this.options.maxHypothesisSteps){
     let fork=this.clone();if(!fork.assume(cell,value))return {contradiction:{kind:'VALUE_CONFLICT',cells:[cell.slice()]},trace:[],session:fork,budgetHit:false};let trace=[],bad=fork.closeCost0(trace);if(bad)return {contradiction:bad,trace,session:fork,budgetHit:false};
     let exhausted=true;
@@ -178,9 +207,11 @@ class Session{
   findCommonConsequences(limit=2){return this.findCommonConsequencesDetailed(limit).deductions}
   nextDeductionDetailed(){let contradiction=this.diagnose();if(contradiction)return {contradiction,budgetHit:false};let direct=this.bestDirect();if(direct)return {deduction:direct,budgetHit:false};let hypo=this.findAssumptionContradictionsDetailed();if(hypo.deductions.length)return {deduction:hypo.deductions[0],budgetHit:false};let common=this.findCommonConsequencesDetailed();if(common.deductions.length)return {deduction:common.deductions[0],budgetHit:false};return {deduction:null,budgetHit:!!(hypo.budgetHit||common.budgetHit)}}
   nextDeduction(){let x=this.nextDeductionDetailed();return x.contradiction?{contradiction:x.contradiction}:{deduction:x.deduction||null}}
-  proveAction(cell,value){
+  proveAction(cell,value,reportBudget=false){
     let existing=this.valueAt(cell);if(existing!==VALUE_EMPTY)return {status:existing===value?'proven':'incorrect'};let bad=this.diagnose();if(bad)return {status:'contradictory',contradiction:copy(bad)};let direct=this.directProofFor(cell,value);if(direct)return {status:'proven',deduction:direct};
-    let chosen=this.hypothesisResult(cell,value),opp=this.hypothesisResult(cell,1-value);if(chosen.contradiction){let immediate=chosen.trace.length===0&&['TRIPLE_OVERFLOW','BALANCE_OVERFLOW','RELATION_CONFLICT','VALUE_CONFLICT'].includes(chosen.contradiction.kind);return {status:immediate?'incorrect':'contradictory',contradiction:copy(chosen.contradiction)}}if(opp.contradiction)return {status:'proven',deduction:this.contradictionDeduction(cell,1-value,opp)};return {status:'not-yet-proven'}
+    let chosen=this.hypothesisResult(cell,value),opp=this.hypothesisResult(cell,1-value);if(chosen.contradiction){let immediate=chosen.trace.length===0&&['TRIPLE_OVERFLOW','BALANCE_OVERFLOW','RELATION_CONFLICT','VALUE_CONFLICT'].includes(chosen.contradiction.kind);return {status:immediate?'incorrect':'contradictory',contradiction:copy(chosen.contradiction)}}if(opp.contradiction)return {status:'proven',deduction:this.contradictionDeduction(cell,1-value,opp)};
+    if(reportBudget&&(chosen.budgetHit||opp.budgetHit))return {status:'not-yet-proven',budgetHit:true};
+    return {status:'not-yet-proven'}
   }
   metrics(){let counts={};for(const d of this.appliedDeductions)counts[d.rule]=(counts[d.rule]||0)+1;return {maxRank:this.appliedDeductions.reduce((m,d)=>Math.max(m,d.rank||0),0),maxTechniqueLevel:this.appliedDeductions.reduce((m,d)=>Math.max(m,d.techniqueLevel||0),0),deductionsByRule:counts,countTriple:counts.TRIPLE_CONSTRAINT||0,countBalance:(counts.BALANCE_QUOTA||0)+(counts.BALANCE_RELATION||0),countRelationBalance:(counts.RELATION_BALANCE||0)+(counts.RELATION_BALANCE_COMPONENT||0),countDomainSupport:counts.LINE_DOMAIN_SUPPORT||0,countContradictions:counts.ASSUMPTION_CONTRADICTION||0,countCommonConsequences:counts.COMMON_CONSEQUENCE||0}}
 }

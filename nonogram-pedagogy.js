@@ -199,9 +199,22 @@ function createAdapter(d={}){
   const coachOptions={...(d.coachOptions||{})};if(!coachOptions.presenter){const presenterOptions={...(coachOptions.presenterOptions||{})};if(commonTr)presenterOptions.tr=commonTr;if(commonLang)presenterOptions.lang=commonLang;coachOptions.presenterOptions=presenterOptions}const coach=createCoach(coachOptions),tutor=createTutor({coach,...(d.tutorOptions||{})});
   if(!reasoningView)throw new TypeError('Nonogram pedagogy dependency missing: reasoningView');const audit=createAudit({reasoningView,presenter:coach.presenter,tr}),exploration=createExploration({presenter:coach.presenter,tr,...(d.explorationOptions||{})});
   const currentHint=id=>hintFromReasoningView(reasoningView(),id||null,coach.presenter),applyHint=h=>{if(!h?.move||!applyLogicalMove)return false;const ok=applyLogicalMove(h.move);if(ok!==false)drawGameUi();return ok!==false},targetStillCorrect=h=>{if(!h||!Number.isInteger(h.r)||!Number.isInteger(h.c))return false;const {state}=normalizedView(reasoningView());return state[h.r]?.[h.c]===h.v};
+  function directRootConflict(initial,played,_empty,receipt,language){
+    if(receipt?.schema!==1||receipt.source!=='visible-state'||receipt.parent!=='h0'||
+       receipt.status!=='CONTRADICTORY'||receipt.to!==Logic.EMPTY)return null;
+    const {row,column,lines:[line]}=receipt,width=initial.state[row].length;
+    if(line.axis!=='row'||line.index!==row||line.offset!==column||line.value!==Logic.FILLED||
+       line.clues.length!==1||line.clues[0]!==width||initial.state[row][column]!==Logic.UNKNOWN||
+       played.state[row][column]!==Logic.EMPTY)return null;
+    const error=audit.visibleErrors().find(e=>e.source==='visible-state'&&e.rule==='N_CONTRADICTION'&&
+      e.line.axis==='row'&&e.line.index===row&&e.clues.length===1&&e.clues[0]===width&&
+      e.cells.length===1&&e.cells[0][0]===row&&e.cells[0][1]===column);
+    if(!error)return null;
+    return {...error,offer:PresenterModule.fullRowReturn(globalThis.QuadludI18nCatalog,language,row,column,width)};
+  }
   return Object.freeze({
     coach:Object.freeze({genericHintFallbackAllowed:()=>false,runHint:()=>coach.next(reasoningView()),action:h=>h?.move?{type:'APPLY_LOGICAL_MOVE',move:clone(h.move)}:null}),
-    audit:Object.freeze({visibleErrors:audit.visibleErrors,errorFromAction:audit.errorFromAction,errorRuleTitle:audit.errorRuleTitle,errorDetailedMessage:audit.errorDetailedMessage,masteryActionEligible:audit.masteryActionEligible,actionEligible:audit.actionEligible,allowsNoPrimaryChange:audit.allowsNoPrimaryChange,historyActionText:()=>'',neutralValue:audit.neutralValue,constructiveValue:audit.constructiveValue,moveText:audit.moveText,firstKnownLogicalMove:audit.firstKnownLogicalMove,justifyMove:audit.justifyMove,suppressUnjustifiedAfterComplete:audit.suppressUnjustifiedAfterComplete,historyChangeText:audit.historyChangeText}),
+    audit:Object.freeze({directRootConflict,visibleErrors:audit.visibleErrors,errorFromAction:audit.errorFromAction,errorRuleTitle:audit.errorRuleTitle,errorDetailedMessage:audit.errorDetailedMessage,masteryActionEligible:audit.masteryActionEligible,actionEligible:audit.actionEligible,allowsNoPrimaryChange:audit.allowsNoPrimaryChange,historyActionText:()=>'',neutralValue:audit.neutralValue,constructiveValue:audit.constructiveValue,moveText:audit.moveText,firstKnownLogicalMove:audit.firstKnownLogicalMove,justifyMove:audit.justifyMove,suppressUnjustifiedAfterComplete:audit.suppressUnjustifiedAfterComplete,historyChangeText:audit.historyChangeText}),
     exploration:Object.freeze({canAcceptHypothesis:j=>j?.logicalStatus==='not-yet-proven',contradiction:()=>{const {puzzle,state}=normalizedView(reasoningView()),w=Logic.findContradiction(puzzle,state);return w?{bad:true,kind:'logic',html:coach.presenter.contradictionText(w),detail:coach.presenter.contradictionExplanation(w)}:null}}),
     learning:Object.freeze({masteryDirectHint:()=>currentHint(null),moveText:h=>h?.presentation?.explanation?.move||coach.presenter.moveText(h?.deduction),applyMove:applyHint}),
     training:Object.freeze({hintForTechnique:({id})=>currentHint(id),randomProgress:()=>false,prepareBase:()=>false,buildDirect:()=>null,targetStillCorrect,coachText:h=>h?.presentation?.explanation?.move||coach.presenter.moveText(h?.deduction),revealLabel:()=>{const x=tr('ngLogicalMoveApplied');return x==='ngLogicalMoveApplied'?'Logical move applied':x},applyMove:applyHint}),

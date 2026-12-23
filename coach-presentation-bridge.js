@@ -168,20 +168,57 @@
   function installSudokuBridge(){
     if(typeof hintS!=='function')return false;
     if(hintS.__quadludD2Bridge===true)return true;
-    const bridgedHintS=function(){
+    const presentSudoku=function(admit){
       if(current?.training)return trainingCoach();
       if(paused)return;
       if(showVisibleErrorsBeforeHint())return;
       if(showExplorationContradictionBeforeHint())return;
       try{
-        const result=sudokuCurrentValueStep();
+        const game=current,history=game.moveHistory,cursor=history?.cursor,node=history?.nodes[cursor];
+        const state=game.state,key=historySnapshotKey(),code=lang(),epoch=globalThis.QuadludCoachSession?.stats().epoch;
+        const valid=()=>current===game&&!paused&&!game.training&&!game.completed&&game.state===state&&
+          game.moveHistory===history&&history?.cursor===cursor&&history?.nodes[cursor]===node&&
+          historySnapshotKey()===key&&code===lang()&&epoch===globalThis.QuadludCoachSession?.stats().epoch;
+        const result=sudokuCurrentValueStep();if(globalThis.QuadludCoachExit?.stopLate())return;
         if(result.contradiction)return sudokuShowLogicalContradiction(result.contradiction);
         const presenter=sudokuReasoningPresenter(),presentation=presenter.presentValueStep(result,current.state);
+        if(globalThis.QuadludCoachExit?.stopLate())return;
         if(!presentation)return showHintNotice(`<b>${tr('noLogicalHint')}</b><br>${tr('slgNoDeduction')}`);
         const target=presentation.action.target,[r,c]=[target.row,target.column],reasoning=presenter.legacyValueStepReasoning(result);
         const message=coachMessage(presentation,{reveal:tr('digitRevealed'),rank:presentation.metadata.coachRank,value:presentation.action.value,reasoning});
+        if(['fr','en'].includes(code)){
+          const canonical=GameRegistry.requireCapability('sudoku','reasoningLifecycle').createPresenter({
+            tr,lang,cellName,genericLocalizedHint,pieceName,isDetailedLanguage:x=>DETAILED_HINT_LANGS.has(x)});
+          const ticket=admit({result,presentation,reasoning,canonical,state:cloneGrid(state)});
+          if(ticket){
+            if(!valid()||!node||!game.empty.has(r*6+c)||game.hintFlow||typeof globalThis.QuadludMobileCoachUi?.offer!=='function')throw Error('Stale placement');
+            const {why,conclusion}=ticket.narrative,move=conclusion+' '+presentation.explanation.move;
+            const coachSections=PedagogyAdapters.coachSections(message.pedagogyView,{why,action:move,reveal:message.reveal});
+            const split=Object.freeze({...message,why,move,coachSections,explicitConsent:true});
+            hintStage('sudoku',[r,c],split,()=>{throw Error('Explicit consent required')});
+            const flow=game.hintFlow;
+            if(!flow)return;
+            const intact=ticket.seal(flow,split);
+            const matches=()=>valid()&&current.hintFlow===flow&&game.empty.has(r*6+c)&&intact(flow,current.lastReasoning);
+            const blocks=[coachStageBlock(1,'sudoku',[r,c],split)];
+            if(flow.stage===2)blocks.push(coachStageBlock(2,'sudoku',[r,c],split));
+            const layout={why,persona:personaMarkup('coach','sudoku'),base:blocks.join('<br>')+adaptiveCoachNote(flow.plan)};
+            globalThis.QuadludMobileCoachUi.offer(flow,move,layout,matches,()=>{
+              if(!matches())return false;
+              commitShownHint('sudoku',[r,c],split,()=>{
+                game.state[r][c]=ticket.value;game.sel=[r,c];drawGameUi();maybeAutoFinish();
+              });
+              return true;
+            });
+            return;
+          }
+        }
         hintStage('sudoku',[r,c],message,()=>{current.state[r][c]=presentation.action.value;current.sel=[r,c];drawGameUi();maybeAutoFinish()})
-      }catch(err){console.error('Grille 6 proof engine failed',err);showHintNotice(`<b>${tr('hintError')}</b>`)}
+      }catch(err){console.error('Grille 6 proof engine failed',err);if(globalThis.QuadludCoachExit?.failure())return;showHintNotice(`<b>${tr('hintError')}</b>`)}
+    };
+    const bridgedHintS=function(admit){
+      const guard=globalThis.QuadludCoachExit?.gridRequest;
+      return guard?guard(()=>presentSudoku(admit)):presentSudoku(admit);
     };
     bridgedHintS.__quadludD2Bridge=true;
     hintS=bridgedHintS;
@@ -284,7 +321,7 @@
     current.hintFlow=null;clearHintFocus();
     if(plan?.status==='contradiction')return showCoachNotice(`<b>⚠ ${tr('contradictionFound')}</b><br>${presenter?.contradictionText?.(plan.contradiction)||tr('errorDetected')}`,game);
     if(plan?.status==='stuck')return showCoachNotice(`<b>${tr('noLogicalHint')}</b>`,game);
-    console.error(`${game} Coach next-action planning failed`,plan?.reason||plan?.error||plan);return showCoachNotice(`<b>${tr('hintError')}</b>`,game)
+    console.error(`${game} Coach next-action planning failed`,plan?.reason||plan?.error||plan);if(globalThis.QuadludCoachExit?.failure())return;return showCoachNotice(`<b>${tr('hintError')}</b>`,game)
   }
 
   function installTangoBridge(){
@@ -317,7 +354,7 @@
     if(typeof patchCoachHandleDeduction!=='function')return false;
     if(patchCoachHandleDeduction.__quadludD2Bridge===true)return true;
     const bridgedPatchCoachHandleDeduction=function(_rawDeduction){
-      const presenter=patchesReasoningPresenter(),plan=patchCoachPlan();if(plan.status!=='action')return showPlanFailure('patches',plan,presenter);
+      const presenter=patchesReasoningPresenter(),plan=patchCoachPlan();if(globalThis.QuadludCoachExit?.stopLate())return;if(plan.status!=='action')return showPlanFailure('patches',plan,presenter);
       const d=plan.deduction,boardKey=historySnapshotKey(),sig=plan.signature,flow=current.hintFlow,isSame=flow?.kind==='patches-proof'&&flow.boardKey===boardKey&&flow.signature===sig,presentation=presenter.presentation(d),projection=coachProjection(presentation),by=sectionMap(projection.sections);
       if(!isSame){
         current.hintFlow={kind:'patches-proof',boardKey,signature:sig,stage:1,flowVersion:6,deduction:JSON.parse(JSON.stringify(d)),proofChain:JSON.parse(JSON.stringify(plan.proofChain||[])),action:JSON.parse(JSON.stringify(plan.action)),pedagogyView:projection.view,coachSections:projection.sections};
@@ -377,6 +414,7 @@
       if(!coach||typeof coach.runHint!=='function')return adapter;
       const wrappedCoach=Object.freeze({...coach,runHint:(...coachArgs)=>{
         const result=projectNonogramCoachResult(coach.runHint(...coachArgs));
+        if(globalThis.QuadludCoachExit?.stopLate())return;
         if(result?.status!=='deduction'){
           current.hintFlow=null;
           if(result?.status==='contradictory')showCoachNotice(`<b>${coach.presenter?.contradictionText?.(result.contradiction)||tr('errorDetected')}</b>`,'nonogram');

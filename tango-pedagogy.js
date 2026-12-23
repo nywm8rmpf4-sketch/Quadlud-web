@@ -9,40 +9,41 @@ const TUTOR_SYNC_BUDGET_MS=250;
 function dependencyNames(){return RUNTIME_DEPENDENCIES}
 const TRAINING_FIXTURES=Object.freeze({"T_CONTRADICTION_R1":{"game":"tango","diff":"medium","n":6,"sol":[[0,1,1,0,0,1],[0,1,1,0,1,0],[1,0,0,1,0,1],[1,0,1,1,0,0],[0,1,0,0,1,1],[1,0,0,1,1,0]],"givens":[3,4,7,8,21,22,31],"edges":[[2,1,"d","="],[1,1,"r","="],[4,0,"r","×"],[4,1,"r","×"],[1,0,"d","×"]],"state":[[-1,-1,-1,0,0,-1],[-1,1,1,-1,-1,-1],[-1,-1,-1,-1,-1,-1],[-1,-1,-1,1,0,-1],[-1,-1,-1,-1,-1,-1],[-1,0,-1,-1,-1,-1]],"generated":true,"unique":true,"completed":false,"tangoPendingCell":null},"T_CONTRADICTION_R2":{"game":"tango","diff":"hard","n":6,"sol":[[0,1,0,1,1,0],[0,1,1,0,0,1],[1,0,1,1,0,0],[0,1,0,0,1,1],[1,0,0,1,0,1],[1,0,1,0,1,0]],"givens":[1,4,5,6,7,8,9,10,13,16,17,18,19,22,29,30,31,32,33,35],"edges":[[3,2,"r","="],[2,0,"d","×"],[0,1,"d","="],[1,3,"r","="],[3,3,"r","×"],[4,1,"r","="],[1,1,"r","="]],"state":[[-1,1,-1,-1,1,0],[0,1,1,0,0,-1],[-1,0,-1,-1,0,0],[0,1,-1,-1,1,-1],[-1,-1,-1,-1,-1,1],[1,0,1,0,-1,0]],"generated":true,"unique":true,"completed":false,"tangoPendingCell":null}});
 function trainingFixture(id){const value=TRAINING_FIXTURES[String(id||'')];return value==null?null:JSON.parse(JSON.stringify(value))}
+// Consultation only. Never promote this observation to a placement verdict.
+function directRootConflict(initial,played,_empty,context){
+ const {action,givens,edges}=context||{};
+ if(initial?.game!=='tango'||played?.game!=='tango'||action?.game!=='tango'||
+    action.type!=='SET_SYMBOL'||action.changes?.length!==1||!Array.isArray(givens)||!Array.isArray(edges)||
+    initial.tangoPendingCell!==null||initial.tangoDerivedRelations?.length!==0||played.tangoDerivedRelations?.length!==0)return null;
+ const {row:r,column:c,from,to}=action.changes[0];
+ const valid=x=>Number.isInteger(x)&&x>=0&&x<6;
+ if(!valid(r)||!valid(c)||from!==-1||![0,1].includes(to)||action.target?.row!==r||action.target?.column!==c||
+    JSON.stringify(played.tangoPendingCell)!==JSON.stringify(to===0?[r,c]:null))return null;
+ const pos=r*6+c,root=initial.state;
+ if(root?.length!==6||givens.includes(pos)||!root.every((line,i)=>line.length===6&&
+    line.every((v,j)=>givens.includes(i*6+j)?v===0||v===1:v===-1)))return null;
+ const expected=root.map(line=>line.slice());expected[r][c]=to;
+ if(JSON.stringify(expected)!==JSON.stringify(played.state))return null;
+ for(const [i,j,dir,sign] of edges){
+  const y=i+Number(dir==='d'),x=j+Number(dir==='r');
+  if(![i,j,y,x].every(valid)||!['r','d'].includes(dir)||!['=','×'].includes(sign))return null;
+  const a=i*6+j,b=y*6+x,other=pos===a?b:pos===b?a:null;
+  if(other===null||!givens.includes(other))continue;
+  const same=expected[i][j]===expected[y][x];
+  if(same===(sign==='='))continue;
+  const label=(u,v)=>String.fromCharCode(65+u)+(v+1),left=label(i,j),right=label(y,x);
+  const fr=same?(to===0?'deux lunes':'deux soleils'):'une lune et un soleil';
+  const en=same?(to===0?'two moons':'two suns'):'a moon and a sun';
+  return {game:'tango',source:'visible-state',cells:[[i,j],[y,x]],sign,given:other,delta:[r,c,from,to],
+    returnDetail:{fr:`${left} et ${right} affichent ${fr}. Le lien ${sign} impose deux symboles ${same?'différents':'identiques'}.`,
+      en:`${left} and ${right} show ${en}. The ${sign} link requires ${same?'different':'matching'} symbols.`}};
+ }
+ return null
+}
 function createAdapter(d={}){const common=d.common||{},runtime=d.runtime||{},services=Object.freeze({...common,...runtime,gameUi:d.gameUi}),need=n=>{let fn=services[n];if(typeof fn!=='function')throw new TypeError(`Tango pedagogy dependency missing: ${n}`);return fn},clone=x=>need('cloneGrid')(x),copy=x=>JSON.parse(JSON.stringify(x)),walkthroughSnapshot=c=>({state:clone(c.state),tangoDerivedRelations:copy(c.tangoDerivedRelations||[])});
- const tutorStateDiff=(a,b)=>{let changed=0;if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return Number.POSITIVE_INFINITY;for(let r=0;r<a.length;r++){if(!Array.isArray(a[r])||!Array.isArray(b[r])||a[r].length!==b[r].length)return Number.POSITIVE_INFINITY;for(let c=0;c<a[r].length;c++)if(a[r][c]!==b[r][c])changed++}return changed};
- const tutorNow=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
- const tutorLogicalFingerprint=work=>{const rels=(work?.tangoDerivedRelations||[]).map(x=>JSON.stringify([x?.a||x?.cells?.[0]||null,x?.b||x?.cells?.[1]||null,x?.parity??x?.relation??x?.kind??null])).sort();return JSON.stringify([work?.state||null,rels])};
- const tutorRollback=(s,startMoves,snapshot,status,diagnostics)=>{s.work.state=clone(snapshot.state);s.work.tangoDerivedRelations=copy(snapshot.tangoDerivedRelations||[]);if(Array.isArray(s.moves)&&s.moves.length>startMoves)s.moves.splice(startMoves);s.tangoLogic=need('tangoLogicSession')(s.work,s.work.state,s.work.tangoDerivedRelations||[]);s.stalled=true;s.tangoTutorStatus=status;s.tangoTutorDiagnostics={...(diagnostics||{}),status};return false};
- const annotatePlayedMoveGroup=(s,startMoves)=>{let added=(s.moves||[]).slice(startMoves),last=added.length-1;if(last<0)return added;let action=added[last],finalSnapshot=copy(action.snapshot),finalTarget=Array.isArray(action.target)?[...action.target]:null,finalMove=String(action.move||action.presentation?.explanation?.move||'');added.forEach((move,i)=>{move.proofSnapshot=copy(move.snapshot);move.snapshot=copy(finalSnapshot);if(finalTarget)move.target=[...finalTarget];if(finalMove)move.move=finalMove;move.proofStage={kind:i===last?'action':'reasoning',temporary:false,apply:i===last};if(move.presentation){let p=copy(move.presentation);p.metadata={...(p.metadata||{}),showTutorMove:true,logicalMoveDisplayStable:true};move.presentation=p}});return added};
- const walkthroughGeneratePlayedMove=s=>{
-   if(!s?.work?.state)return false;
-   if(s.tangoTutorGenerating){s.stalled=true;s.tangoTutorStatus='reentrant-generation';s.tangoTutorDiagnostics={status:'reentrant-generation',iterations:0,elapsedMs:0};return false}
-   s.tangoTutorGenerating=true;
-   const startMoves=Array.isArray(s.moves)?s.moves.length:0,beforeSnapshot=walkthroughSnapshot(s.work),before=clone(beforeSnapshot.state),guardMax=Math.max(24,Number(s.work.n||6)*Number(s.work.n||6)*2),started=tutorNow(),visited=new Set([tutorLogicalFingerprint(s.work)]);
-   try{
-     for(let guard=0;guard<guardMax;guard++){
-       if(!s.tangoLogic)s.tangoLogic=need('tangoLogicSession')(s.work,s.work.state,s.work.tangoDerivedRelations||[]);
-       const engine=s.tangoLogic,originalApply=engine.applyDeduction;
-       if(typeof originalApply!=='function')throw new TypeError('Tango Tutor inference session cannot apply deductions');
-       engine.applyDeduction=function(deduction,options={}){return originalApply.call(this,deduction,{...options,close:false})};
-       let ok=false;
-       try{ok=need('walkthroughGenerateTangoNext')()}finally{engine.applyDeduction=originalApply}
-       const elapsedMs=Math.max(0,tutorNow()-started),changed=tutorStateDiff(before,s.work.state),fingerprint=tutorLogicalFingerprint(s.work),diagnostics={iterations:guard+1,elapsedMs,visibleChanges:changed,visitedStates:visited.size+1};
-       if(!ok)return tutorRollback(s,startMoves,beforeSnapshot,'generation-failed',diagnostics);
-       if(changed===0){
-         if(visited.has(fingerprint))return tutorRollback(s,startMoves,beforeSnapshot,'proof-cycle',diagnostics);
-         visited.add(fingerprint);s.done=false;
-         if(elapsedMs>=TUTOR_SYNC_BUDGET_MS)return tutorRollback(s,startMoves,beforeSnapshot,'proof-budget-exceeded',{...diagnostics,visitedStates:visited.size,budgetMs:TUTOR_SYNC_BUDGET_MS});
-         continue
-       }
-       if(changed===1){annotatePlayedMoveGroup(s,startMoves);s.tangoTutorStatus='played-move';s.tangoTutorDiagnostics={...diagnostics,status:'played-move',visitedStates:visited.size};s.stalled=false;return true}
-       return tutorRollback(s,startMoves,beforeSnapshot,'multiple-visible-actions',diagnostics)
-     }
-     return tutorRollback(s,startMoves,beforeSnapshot,'proof-chain-without-played-move',{iterations:guardMax,elapsedMs:Math.max(0,tutorNow()-started),visibleChanges:0,visitedStates:visited.size})
-   }finally{s.tangoTutorGenerating=false}
- };
+ const walkthroughGeneratePlayedMove=s=>s?.privatePlan===true&&d.privateTutor.advance(s);
  return Object.freeze({
+ audit:Object.freeze({directRootConflict}),
  visibleErrors:()=>need('tangoVisibleErrors')(),errorFromAction:a=>need('tangoErrorFromAction')(a),errorRuleTitle:e=>need('tr')('errorRule'),errorDetailedMessage:e=>{if(!e)return '';let L=need('lang')();if(L==='fr'){if(e.rule==='T_BALANCE_ROW')return `Cette ligne contient maintenant plus de trois symboles identiques, alors qu’elle doit contenir exactement 3 soleils et 3 lunes.`;if(e.rule==='T_BALANCE_COLUMN')return `Cette colonne contient maintenant plus de trois symboles identiques, alors qu’elle doit contenir exactement 3 soleils et 3 lunes.`;if(e.rule==='T_NO_THREE')return `Ce coup crée trois symboles identiques consécutifs, ce qui est interdit.`;if(e.rule==='T_RELATION_EQUAL')return `Les deux cases reliées par « = » doivent contenir le même symbole.`;if(e.rule==='T_RELATION_OPPOSITE')return `Les deux cases reliées par « × » doivent contenir des symboles différents.`}if(L==='en'){if(e.rule==='T_BALANCE_ROW')return `This row now contains more than three identical symbols; it must contain exactly 3 suns and 3 moons.`;if(e.rule==='T_BALANCE_COLUMN')return `This column now contains more than three identical symbols; it must contain exactly 3 suns and 3 moons.`;if(e.rule==='T_NO_THREE')return `This move creates three identical consecutive symbols, which is forbidden.`;if(e.rule==='T_RELATION_EQUAL')return `The two cells linked by “=” must contain the same symbol.`;if(e.rule==='T_RELATION_OPPOSITE')return `The two cells linked by “×” must contain different symbols.`}return need('tr')('errorConflict')},masteryActionEligible:()=>true,auditActionEligible:()=>true,auditAllowsNoPrimaryChange:()=>false,historyActionText:()=>'',genericHintFallbackAllowed:()=>true,auditNeutralValue:()=>-1,auditConstructiveValue:v=>v===0||v===1,
  auditMoveText:r=>`${(r.action?.value===1?(need('lang')()==='fr'?'soleil ☀':'sun ☀'):(need('lang')()==='fr'?'lune ☾':'moon ☾'))} · ${need('cellName')(r.target.row,r.target.column)}`,historyChangeText:ch=>`${(ch.to===1?(need('lang')()==='fr'?'soleil ☀':'sun ☀'):(need('lang')()==='fr'?'lune ☾':'moon ☾'))} · ${need('cellName')(ch.row,ch.column)}`,
  canAcceptHypothesis:()=>true,suppressUnjustifiedAfterComplete:()=>false,
@@ -61,5 +62,5 @@ function createAdapter(d={}){const common=d.common||{},runtime=d.runtime||{},ser
  walkthroughVisibleClone:(c,root)=>c&&root?{game:c.game,diff:c.diff,n:6,state:clone(root.state||c.state),givens:new Set(c.givens||[]),edges:(c.edges||[]).map(x=>[...x]),tangoDerivedRelations:copy(root.tangoDerivedRelations||[]),tangoPendingCell:null,completed:false}:null,
  walkthroughSnapshot,walkthroughComplete:c=>c.state.every(row=>row.every(v=>v===0||v===1))&&!need('tangoLogicSession')(c,c.state,c.tangoDerivedRelations||[]).diagnose(),walkthroughGenerateNext:s=>walkthroughGeneratePlayedMove(s),
  walkthroughBoard:args=>need('gameUi')().walkthroughBoard(args),
- walkthroughContradictionText:x=>need('tangoReasoningPresenter')().contradictionText(x),walkthroughAfterRender:()=>{},walkthroughInitialize:s=>{s.tangoLogic=need('tangoLogicSession')(s.work,s.work.state,s.work.tangoDerivedRelations||[]);s.initial=walkthroughSnapshot(s.work);return s}
-})}return Object.freeze({createAdapter,dependencyNames,trainingFixture})});
+ walkthroughContradictionText:x=>need('tangoReasoningPresenter')().contradictionText(x),walkthroughAfterRender:()=>{},walkthroughInitialize:s=>s?.privatePlan===true&&d.privateTutor.initialize(s)
+ })}return Object.freeze({createAdapter,dependencyNames,trainingFixture})});

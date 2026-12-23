@@ -10,10 +10,10 @@
    Load only the authoritative logic, rating and generation modules required to
    produce certified candidates. Application orchestration stays on the main thread. */
 importScripts('./game-contract.js?v=3.1.8');
-importScripts('./game-manifest.js?v=3.1.8');
-importScripts('./game-registry.js?v=3.1.8');
+importScripts('./game-manifest.js?v=3.2.1');
+importScripts('./game-registry.js?v=3.2.1');
 importScripts('./logical-move.js?v=3.1.8');
-importScripts('./queens-logic.js?v=3.1.8');
+importScripts('./queens-logic.js?v=3.2.1-l1-qbudget1');
 importScripts('./difficulty-rating.js?v=3.1.8');
 importScripts('./queens-difficulty.js?v=3.1.8');
 importScripts('./tango-logic.js?v=3.1.8');

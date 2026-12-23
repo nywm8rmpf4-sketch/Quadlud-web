@@ -241,7 +241,10 @@ class Session{
     if(!reportBudget)return {status:'blocked',trace};
     return fork.hypothesisDirect()?{status:'budget-exhausted',trace}:{status:'blocked',trace}
   }
-  hypothesisContradiction(cell,value){let result=this.hypothesisEvaluation(cell,value,false);return result.status==='contradictory'?{witness:result.witness,trace:result.trace}:null}
+  hypothesisContradiction(cell,value,report=null){
+    const result=this.hypothesisEvaluation(cell,value,!!report);
+    if(report&&result.status==='budget-exhausted')report.exhausted=true;
+    return result.status==='contradictory'?{witness:result.witness,trace:result.trace}:null}
   contradictionDeduction(cell,assumption,result){
     if(!result)return null;let witness=result.witness,conclusion=assumption===VALUE_QUEEN?VALUE_X:VALUE_QUEEN;
     let ps=[{kind:'assumption',cell:cell.slice(),value:assumption,rank:0,hypothesis:true,dependencies:[]}].concat((witness.premises||[]).filter(Boolean));
@@ -262,7 +265,7 @@ class Session{
     let best=this.bestDirect();if(best&&best.rank<=2)return {deduction:best};
     let hypo=this.findContradictions().sort(deductionComparator),all=best?[best].concat(hypo):hypo;all.sort(deductionComparator);return {deduction:all[0]||null}
   }
-  proveAction(cell,value){
+  proveAction(cell,value,reportBudget=false){
     let direct=this.directViolations();if(direct.length)return {status:'contradictory',contradiction:stripWitness(direct[0])};
     let [r,c]=cell;if(this.state[r][c]!==VALUE_EMPTY)return {status:this.state[r][c]===value?'proven':'incorrect'};
     if(value===VALUE_QUEEN){for(let rr=0;rr<this.n;rr++)for(let cc=0;cc<this.n;cc++)if(this.state[rr][cc]===VALUE_QUEEN&&cellsConflict(this.reg,[r,c],[rr,cc]))return {status:'incorrect',contradiction:{kind:'rule_violation',cells:[[r,c],[rr,cc]],reasons:conflictReasons(this.reg,[r,c],[rr,cc])}}}
@@ -274,8 +277,10 @@ class Session{
     let directProof=this.directProofFor([r,c],value);if(directProof)return {status:'proven',deduction:directProof};
     // For a non-direct action, test the requested value before using failure of its
     // opposite as a proof. This prevents the "both assumptions fail" false-positive.
-    let chosen=this.hypothesisContradiction([r,c],value);if(chosen)return {status:'contradictory',contradiction:stripWitness(chosen.witness)};
-    let opposite=value===VALUE_QUEEN?VALUE_X:VALUE_QUEEN,result=this.hypothesisContradiction([r,c],opposite);if(result)return {status:'proven',deduction:this.contradictionDeduction([r,c],opposite,result)};
+    const report=reportBudget?{exhausted:false}:null;
+    let chosen=this.hypothesisContradiction([r,c],value,report);if(chosen)return {status:'contradictory',contradiction:stripWitness(chosen.witness)};
+    let opposite=value===VALUE_QUEEN?VALUE_X:VALUE_QUEEN,result=this.hypothesisContradiction([r,c],opposite,report);if(result)return {status:'proven',deduction:this.contradictionDeduction([r,c],opposite,result)};
+    if(report?.exhausted)return {status:'not-yet-proven',reason:'budget-exhausted'};
     return {status:'not-yet-proven'}
   }
   metrics(){
